@@ -342,3 +342,21 @@ def test_panel_run_continues_when_search_console_denies_access(monkeypatch, fixt
     assert "permiso" in capsys.readouterr().err
     assert svc.books["S1"]["Search Console"][1] == ["pagina", "dato viejo"]      # no se pisó
     assert len(svc.books["S1"]["Issues"]) > 1                                    # el resto se publicó igual
+
+
+def test_dashboard_tab_aggregates_by_severity_rule_and_page():
+    from seo_auditor.models import Issue
+    r = gsc_result({}, crawled=[])
+    r.perf, r.perf_status = [{"url": BASE, "strategy": "mobile", "error": "", "score": 42, "lcp_ms": 5200}], "ok"
+    mk = lambda rule, sev, cat, url: Issue(rule_id=rule, severity=sev, category=cat, url=url, detail="d")
+    issues = [mk("ONP-001", "high", "onpage", BASE + "a"), mk("ONP-001", "high", "onpage", BASE + "b"),
+              mk("TECH-001", "critical", "tecnico", BASE + "a")]
+    tabs = build_tabs(r, issues, "R1", schema=SCHEMA, score=50.0)
+    cols = next(t["columns"] for t in SCHEMA["tabs"] if t["name"] == "Dashboard")
+    rows = [dict(zip(cols, x)) for x in tabs["Dashboard"]]
+    by = lambda s: {x["clave"]: x for x in rows if x["seccion"] == s}
+    assert by("gravedad")["high"]["valor"] == 2 and by("gravedad")["critical"]["valor"] == 1
+    assert by("regla")["ONP-001"]["valor"] == 2
+    top = [x for x in rows if x["seccion"] == "peor_pagina"][0]
+    assert top["clave"] == BASE + "a" and top["valor"] == 15 and top["extra"] == "2 problemas"
+    assert by("velocidad")[BASE]["valor"] == 42 and by("kpi")["puntaje"]["valor"] == 50.0

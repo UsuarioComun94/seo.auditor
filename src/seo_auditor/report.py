@@ -132,12 +132,63 @@ def build_tabs(result: CrawlResult, issues: list[Issue], run_id: str, csv_link: 
         "Riesgo": risk_rows,
         "Crawl": crawl_rows(result, cols["Crawl"], cap),
     }
+    if "Dashboard" in cols:
+        tabs["Dashboard"] = dashboard_rows(issue_rows, cols["Issues"], cols["Dashboard"], summary, result.perf,
+                                           schema.get("severity_weights", {}))
     if "Rendimiento" in cols:
         tabs["Rendimiento"] = performance_rows(result, cols["Rendimiento"], run_id, when)
     # Si Search Console no respondió, la pestaña NO se toca (se conservan los datos de la última corrida buena).
     if "Search Console" in cols and result.gsc_status == "ok":
         tabs["Search Console"] = gsc_rows(result, cols["Search Console"])
     return tabs
+
+
+def dashboard_rows(issue_rows: list[list], issue_cols: list[str], columns: list[str], summary: dict,
+                   perf: list[dict], weights: dict) -> list[list]:
+    """Pestaña Dashboard: agregados chicos y completos (la planilla grande se lee solo en muestra)."""
+    ix = {c: i for i, c in enumerate(issue_cols)}
+    live = [r for r in issue_rows if r[ix["estado"]] != "resuelto"]
+    out: list[list] = []
+
+    def add(seccion, clave, valor="", extra="", detalle=""):
+        out.append(_row(columns, {"seccion": seccion, "clave": clave, "valor": valor, "extra": extra,
+                                  "detalle": detalle}))
+
+    for k in ("fecha_utc", "dominio", "modo", "plataforma", "urls_rastreadas", "puntaje",
+              "delta_puntaje_vs_anterior"):
+        add("kpi", k, summary.get(k, ""))
+    for sev, n in count_sev_rows(live, ix).items():
+        add("gravedad", sev, n)
+    cats = Counter(r[ix["categoria"]] for r in live)
+    for k, n in cats.most_common():
+        add("categoria", k, n)
+    est = Counter(r[ix["estado"]] for r in issue_rows)
+    for k in ("nuevo", "recurrente", "resuelto"):
+        add("estado", k, est.get(k, 0))
+    rules: dict[str, dict] = {}
+    for r in live:
+        d = rules.setdefault(r[ix["regla_id"]], {"n": 0, "sev": r[ix["severidad"]], "rec": r[ix["recomendacion"]]})
+        d["n"] += 1
+    for rid, d in sorted(rules.items(), key=lambda kv: (-weights.get(kv[1]["sev"], 0) * kv[1]["n"], kv[0])):
+        add("regla", rid, d["n"], d["sev"], d["rec"])
+    pages: dict[str, list] = {}
+    for r in live:
+        p = pages.setdefault(r[ix["url"]], [0, 0])
+        p[0] += weights.get(r[ix["severidad"]], 0)
+        p[1] += 1
+    for url, (pts, n) in sorted(pages.items(), key=lambda kv: -kv[1][0])[:15]:
+        if url:
+            add("peor_pagina", url, pts, f"{n} problemas")
+    scored = [p for p in perf if p.get("score") is not None and not p.get("error")]
+    for p in sorted(scored, key=lambda p: p["score"])[:10]:
+        lcp = p.get("lcp_ms")
+        add("velocidad", p["url"], p["score"], p.get("strategy", ""), f"LCP {lcp / 1000:.1f} s" if lcp else "")
+    return out
+
+
+def count_sev_rows(rows: list[list], ix: dict) -> dict[str, int]:
+    c = Counter(r[ix["severidad"]] for r in rows)
+    return {s: c.get(s, 0) for s in ("critical", "high", "medium", "low")}
 
 
 def performance_rows(result: CrawlResult, columns: list[str], run_id: str, when: str) -> list[list]:

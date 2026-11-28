@@ -1,5 +1,5 @@
 {
-  "version": 4,
+  "version": 5,
   "notes": "Contrato de la planilla de Google Sheets. write_mode: append acumula una fila por corrida; replace muestra solo la última corrida (más los issues resueltos, una sola vez); manual la mantiene la persona. Las columnas y pestañas nuevas se agregaron AL FINAL para no mover las existentes. La pestaña Crawl guarda la última corrida completa hasta crawl_row_cap URLs: es la copia del crudo dentro de Drive. La sección panel define la planilla maestra (solo del administrador).",
   "tabs": [
     {
@@ -138,6 +138,18 @@
         "posicion",
         "en_crawl",
         "periodo"
+      ]
+    },
+    {
+      "name": "Dashboard",
+      "purpose": "Resumen listo para graficar: totales por gravedad, categoría, estado y regla, y las páginas con más problemas. Se reescribe en cada corrida. Es la fuente del panel y del PDF.",
+      "write_mode": "replace",
+      "columns": [
+        "seccion",
+        "clave",
+        "valor",
+        "extra",
+        "detalle"
       ]
     }
   ],
