@@ -54,3 +54,20 @@ def compare(book: dict) -> dict:
         msgs.append("Sin cambios importantes desde la corrida anterior.")
     return {"nivel": level, "mensajes": msgs, "puntaje": cur, "delta": delta, "nuevos": len(new),
             "resueltos": len(resolved), "nuevos_criticos": len(new_crit), "nuevos_altos": len(new_high)}
+
+
+def explain_notes(notes: list[str]) -> list[tuple[str, str]]:
+    """Traduce las notas técnicas del rastreo a avisos que se entienden. nivel: importante | info."""
+    out: list[tuple[str, str]] = []
+    text = "\n".join(notes)
+    if "render_js pedido pero no disponible" in text:
+        out.append(("importante", "Este sitio necesita JavaScript y el navegador de renderizado no está disponible, así que se "
+                    "leyó solo el HTML sin ejecutar. Los hallazgos de esta corrida (títulos, H1, descripciones, enlaces) pueden "
+                    "ser falsos. Instalalo en Ajustes → «Sitios con JavaScript» y volvé a auditar."))
+    if "sin clave de API" in text or "cuota agotada" in text:
+        out.append(("info", "No se midió la velocidad: falta la clave de PageSpeed (Ajustes → Velocidad)."))
+    if "sitemap no disponible" in text:
+        out.append(("info", "El sitio no tiene un sitemap accesible; se rastreó siguiendo los enlaces."))
+    if "robots.txt no disponible" in text:
+        out.append(("info", "No se pudo leer robots.txt; se asumió que todo el sitio se puede rastrear."))
+    return out

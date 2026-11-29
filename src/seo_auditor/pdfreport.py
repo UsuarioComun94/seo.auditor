@@ -51,8 +51,9 @@ def _rows(book: dict, tab: str) -> list[dict]:
 
 def _kpi_table(cells: list[tuple[str, str]], styles) -> Table:
     big = ParagraphStyle("big", parent=styles["Normal"], fontSize=20, leading=24, textColor=INK, fontName="Helvetica-Bold")
+    bigtxt = ParagraphStyle("bigtxt", parent=big, fontSize=11, leading=24)
     small = ParagraphStyle("small", parent=styles["Normal"], fontSize=8, textColor=MUTED)
-    data = [[Paragraph(escape(_t(v)), big) for _, v in cells], [Paragraph(escape(_t(k)), small) for k, _ in cells]]
+    data = [[Paragraph(escape(_t(v)), big if len(str(v)) <= 8 else bigtxt) for _, v in cells], [Paragraph(escape(_t(k)), small) for k, _ in cells]]
     t = Table(data, colWidths=[(A4[0] - 40 * mm) / len(cells)] * len(cells))
     t.setStyle(TableStyle([("BOX", (0, 0), (-1, -1), .5, LINE), ("INNERGRID", (0, 0), (-1, -1), .5, LINE),
                            ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#f7f8fa")),
@@ -94,7 +95,10 @@ def _sev_chart(counts: dict[str, int]) -> Drawing:
     bc.data = [[counts.get(k, 0) for k, _, _ in reversed(SEV)]]
     bc.categoryAxis.categoryNames = [n for _, n, _ in reversed(SEV)]
     bc.categoryAxis.labels.fontSize = 8
-    bc.valueAxis.valueMin = 0
+    top = max(max(counts.values()), 1)
+    bc.valueAxis.valueMin, bc.valueAxis.valueMax = 0, top
+    bc.valueAxis.valueStep = max(1, -(-top // 5))
+    bc.valueAxis.labelTextFormat = "%d"
     bc.valueAxis.labels.fontSize = 7
     bc.bars.strokeColor = None
     bc.barLabelFormat = "%d"
@@ -152,6 +156,12 @@ def build_pdf(book: dict, out_path: str | Path, site: str = "", panel: dict | No
         ("Hallazgos", str(total)),
         ("Señales de riesgo", str(len(risk)))], styles))
 
+    avisos = [r for r in dash if r.get("seccion") == "aviso"]
+    if avisos:
+        story += [_p("Avisos de esta auditoría", h2)]
+        for r in avisos:
+            story.append(_p(("ATENCIÓN: " if r.get("extra") == "importante" else "• ") + r.get("detalle", ""), body))
+
     ch = compare_changes(book)
     if ch["nivel"] not in ("sin_datos",):
         tag = {"atencion": "Para revisar", "mejor": "Mejoró", "igual": "Sin cambios", "primera": "Primera corrida"}[ch["nivel"]]
@@ -161,7 +171,7 @@ def build_pdf(book: dict, out_path: str | Path, site: str = "", panel: dict | No
     trend = _trend(hist)
     story.append(trend if trend else _p("Con la segunda corrida aparece la evolución del puntaje.", body))
 
-    story += [_p("Problemas por gravedad", h2), _sev_chart(counts)]
+    story += [_p("Problemas por gravedad", h2), _sev_chart(counts), Spacer(1, 8)]
     est = {r["clave"]: r["valor"] for r in dash if r.get("seccion") == "estado"}
     if est:
         story.append(_p(f"Estado: {est.get('nuevo', 0)} nuevos, {est.get('recurrente', 0)} recurrentes, "

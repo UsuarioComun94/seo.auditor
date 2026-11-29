@@ -63,23 +63,24 @@ def test_audit_then_pdf_end_to_end(app, monkeypatch, fixture_server):
     srv, token, ws = app
     monkeypatch.setattr(cli, "is_public_host", lambda h: True)
     base = fixture_server.origin + "/seo.auditor/"
-    assert call(srv, token, "/api/site", {"nombre": "Uno", "dominio": base, "modo": "own", "max_urls": "30"})[0] == 200
-    assert call(srv, token, "/api/pdf", {"name": "Uno", "open": False})[0] == 400      # todavía sin auditar
-    assert call(srv, token, "/api/audit", {"site": "Uno"})[0] == 200
+    assert call(srv, token, "/api/site", {"nombre": "Mi Sitio", "dominio": base, "modo": "own", "max_urls": "30"})[0] == 200
+    assert call(srv, token, "/api/pdf", {"name": "Mi Sitio", "open": False})[0] == 400      # todavía sin auditar
+    assert call(srv, token, "/api/audit", {"site": "Mi Sitio"})[0] == 200
     for _ in range(120):
         st = json.loads(call(srv, token, "/api/status")[1])
         if not st["running"]:
             break
         time.sleep(0.5)
     assert st["running"] is False and st["code"] == 0, st["log"]
-    wb = json.loads(call(srv, token, "/api/site?name=Uno")[1])["wb"]
+    wb = json.loads(call(srv, token, "/api/site?name=Mi%20Sitio")[1])["wb"]
     assert wb["Resumen"]["rows"][0]["urls_rastreadas"] and wb["Issues"]["total"] > 0
     state = json.loads(call(srv, token, "/api/state")[1])
-    assert state["comparativa"][0]["nombre"] == "Uno"
-    code, body = call(srv, token, "/api/pdf", {"name": "Uno", "open": False})
+    assert state["comparativa"][0]["nombre"] == "Mi Sitio"
+    code, body = call(srv, token, "/api/pdf", {"name": "Mi Sitio", "open": False})
     assert code == 200
     pdf = json.loads(body)["path"]
     assert open(pdf, "rb").read(5) == b"%PDF-"
+    assert state["alertas"]["Mi Sitio"]["nivel"] == "primera"          # nombres con espacios también
 
 
 def test_settings_schedule_psi_google_and_scheduled_run(app, monkeypatch, fixture_server, tmp_path):

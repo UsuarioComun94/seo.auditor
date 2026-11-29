@@ -270,7 +270,7 @@ async function loadSite(name,refresh){
 let polling=false;
 async function watchRun(){
   if(polling)return;polling=true;
-  const box=$("#runlog");box.hidden=false;
+  const box=$("#runlog");box.hidden=false;box.title="Tocá para ocultar";box.onclick=()=>{if(!polling)box.hidden=true;};
   for(;;){
     let st;try{st=await api("/api/status");}catch(e){break;}
     box.textContent=(st.running?"Auditando "+(st.site==="all"?"todos los sitios":st.site)+"…\n":"")+st.log.split("\n").filter(l=>l.trim()).slice(-14).join("\n");
@@ -347,6 +347,7 @@ function renderSite(){
   const tot=SEV.reduce((a,s)=>a+(num(row[{critical:"criticos",high:"altos",medium:"medios",low:"bajos"}[s[0]]])||0),0);
   SEV.forEach(s=>{const key={critical:"criticos",high:"altos",medium:"medios",low:"bajos"}[s[0]];const v=num(row[key]);
     k.append(kpi(s[1],v,0,el("div",{class:"note",text:tot?fmt((v||0)/tot*100,0)+"% del total":" "}),"var(--"+s[2]+")",tot?(v||0)/tot*100:0));});
+  const av=avisoCard(wb);if(av)m.append(av);
   m.append(k);
   m.append(changeCard(S.current));
   m.append(fixCard(wb));
@@ -373,6 +374,16 @@ function renderSite(){
   m.append(crawlCard(wb,st));
 }
 
+function avisoCard(wb){
+  const D=wb&&wb.Dashboard;const rows=D?D.rows.filter(r=>r.seccion==="aviso"):[];
+  if(!rows.length)return null;
+  const hard=rows.some(r=>r.extra==="importante");
+  const c=card("",el("h2",{text:hard?"Ojo: esta auditoría puede tener resultados falsos":"Avisos de esta auditoría"}));
+  c.style.marginBottom="14px";if(hard)c.style.borderColor="var(--bad)";
+  rows.forEach(r=>c.append(el("div",{style:"margin-top:8px"},el("span",{class:"tag "+(r.extra==="importante"?"critical":"low"),text:r.extra==="importante"?"Importante":"Info"})," "+r.detalle)));
+  if(hard)c.append(el("button",{class:"btn",type:"button",style:"margin-top:10px",text:"Abrir Ajustes",onclick:()=>$("#settings").click()}));
+  return c;
+}
 function changeCard(name){
   const a=S.alertas[name];
   const c=card("section",el("h2",{text:"Qué cambió desde la corrida anterior"}));
@@ -490,7 +501,7 @@ function issuesCard(wb,st,row){
   c.style.marginTop="18px";
   const I=wb&&wb.Issues;
   if(!I){c.append(el("div",{class:"empty",text:(st&&st.err)||"Cargando el detalle de este sitio…"}));return c;}
-  c.append(el("div",{class:"sub",text:I.rows.length<I.total?`Se muestran ${I.rows.length} de ${I.total}.`:`${I.total} hallazgos.`}));
+  c.append(el("div",{class:"sub",text:I.rows.length<I.total?`Se muestran ${I.rows.length} de ${I.total}.`:`${I.total} ${I.total===1?"hallazgo":"hallazgos"}.`}));
   const body=el("tbody");
   const tools=el("div",{class:"tools"});
   const chips=[["all","Todos"],...SEV.map(s=>[s[0],s[1]])];
@@ -544,7 +555,7 @@ function riskCard(wb){
 function gscCard(wb){
   const c=card("",el("h2",{text:"Search Console"}),el("div",{class:"sub",text:"Búsquedas y páginas reales según Google."}));
   const R=wb&&wb.Search_Console||(wb&&wb["Search Console"]);
-  if(!R||!R.rows.length){c.append(el("div",{class:"empty",text:"Todavía sin datos: falta dar acceso a la cuenta de servicio en Search Console y completar la columna search_console en Clientes."}));return c;}
+  if(!R||!R.rows.length){c.append(el("div",{class:"empty",text:"Todavía sin datos: conectá tu cuenta de Google en Ajustes y escribí la propiedad de Search Console al agregar o editar el sitio."}));return c;}
   const rows=R.rows.filter(r=>r.tipo==="consulta"||r.tipo==="query"||r.tipo).slice(0,12);
   c.append(el("div",{class:"tablewrap"},el("table",{},el("thead",{},el("tr",{},el("th",{text:"Tipo"}),el("th",{text:"Clave"}),...["Clics","Impresiones","Posición"].map(h=>el("th",{class:"num",text:h})))),
     el("tbody",{},...rows.map(r=>el("tr",{},el("td",{text:r.tipo}),el("td",{class:"url",title:r.clave,text:r.clave}),el("td",{class:"num",text:fmt(num(r.clics))}),el("td",{class:"num",text:fmt(num(r.impresiones))}),el("td",{class:"num",text:fmt(num(r.posicion),1)})))))));
@@ -555,7 +566,7 @@ function crawlCard(wb,st){
   c.style.marginTop="18px";
   const R=wb&&wb.Crawl;
   if(!R){c.append(el("div",{class:"empty",text:"Sin datos de rastreo todavía."}));return c;}
-  c.append(el("div",{class:"sub",text:R.rows.length<R.total?`Se muestran ${R.rows.length} de ${R.total} páginas.`:`${R.total} páginas.`}));
+  c.append(el("div",{class:"sub",text:R.rows.length<R.total?`Se muestran ${R.rows.length} de ${R.total} páginas.`:`${R.total} ${R.total===1?"página":"páginas"}.`}));
   const body=el("tbody");
   const q=el("input",{type:"search",placeholder:"Buscar URL o título","aria-label":"Buscar página",value:S.cq,oninput:e=>{S.cq=e.target.value;draw();}});
   function draw(){body.replaceChildren();const t=S.cq.toLowerCase();

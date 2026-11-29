@@ -54,7 +54,8 @@ def apply_env(ws: LocalWorkspace) -> None:
 
 
 def update_alerts(ws: LocalWorkspace) -> dict:
-    out = {site: compare_changes(ws.read_book(site)) for site in ws.sites()}
+    names = [c["nombre"] for c in _read_clientes(ws) if c.get("nombre")]
+    out = {n: compare_changes(ws.read_book(n)) for n in names if (ws.book_path(n)).exists()}
     _write_json(ws.root / "alertas.json", out)
     return out
 
