@@ -2,20 +2,20 @@
 <style>
 :root{
   --bg:#f5f6f8;--surface:#fff;--surface2:#f0f2f5;--line:#e3e6ec;--text:#161a23;--muted:#5d6678;
-  --accent:#2f6df6;--accent-soft:#e6eeff;
+  --accent:#2f6df6;--on-accent:#fff;--accent-soft:#e6eeff;
   --crit:#d92d3f;--high:#e8742a;--med:#c99a06;--low:#5a86c9;
   --good:#1f9d63;--warn:#d9971a;--bad:#d92d3f;
   --shadow:0 1px 2px rgba(20,28,45,.06),0 6px 20px rgba(20,28,45,.06);
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
   --bg:#0f131a;--surface:#171c26;--surface2:#1e2431;--line:#2a3243;--text:#e8ecf4;--muted:#98a3b8;
-  --accent:#6b9bff;--accent-soft:#1b2744;
+  --accent:#6b9bff;--on-accent:#0b1020;--accent-soft:#1b2744;
   --crit:#ff6b79;--high:#ff9a57;--med:#e3b72e;--low:#7fa6e6;
   --good:#3fcf8e;--warn:#f0b64a;--bad:#ff6b79;
   --shadow:0 1px 2px rgba(0,0,0,.4),0 6px 20px rgba(0,0,0,.35);}}
 :root[data-theme="dark"]{
   --bg:#0f131a;--surface:#171c26;--surface2:#1e2431;--line:#2a3243;--text:#e8ecf4;--muted:#98a3b8;
-  --accent:#6b9bff;--accent-soft:#1b2744;
+  --accent:#6b9bff;--on-accent:#0b1020;--accent-soft:#1b2744;
   --crit:#ff6b79;--high:#ff9a57;--med:#e3b72e;--low:#7fa6e6;
   --good:#3fcf8e;--warn:#f0b64a;--bad:#ff6b79;
   --shadow:0 1px 2px rgba(0,0,0,.4),0 6px 20px rgba(0,0,0,.35);}
@@ -36,6 +36,13 @@ h2{font-size:15px;margin:0 0 2px}
 @keyframes pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--good) 55%,transparent)}70%{box-shadow:0 0 0 7px transparent}100%{box-shadow:0 0 0 0 transparent}}
 button{font:inherit;cursor:pointer}
 .btn{border:1px solid var(--line);background:var(--surface);color:var(--text);padding:6px 12px;border-radius:8px;transition:transform .15s,border-color .15s,background .15s}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:600}
+.btn.primary:hover{filter:brightness(1.08)}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+.btn:disabled{opacity:.45;cursor:not-allowed;transform:none}
+.steps{display:grid;gap:12px;margin:14px 0;padding:0;list-style:none;counter-reset:s}
+.steps li{display:flex;gap:12px;align-items:flex-start;counter-increment:s}
+.steps li::before{content:counter(s);flex:none;width:26px;height:26px;border-radius:50%;background:var(--accent-soft);color:var(--accent);font-weight:700;display:grid;place-items:center;font-size:13px}
 .btn:hover{border-color:var(--accent);transform:translateY(-1px)}
 .btn:focus-visible,.pill:focus-visible,.chip:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .banner{background:var(--accent-soft);border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin-bottom:16px;font-size:13.5px}
@@ -101,14 +108,16 @@ input[type=search],select{font:inherit;font-size:13px;padding:6px 10px;border:1p
       <h1>Panel SEO</h1>
       <div class="sub">Lo que dejó la última auditoría de cada sitio. 100 puntos = sin problemas detectados.</div>
     </div>
-    <div class="status"><span class="dot" id="dot"></span><span id="statusTxt">Cargando…</span>
-      <button class="btn" id="addSite" type="button">+ Sitio</button>
-      <button class="btn" id="audit" type="button">Auditar</button>
-      <button class="btn" id="auditAll" type="button">Auditar todos</button>
-      <button class="btn" id="pdf" type="button">Descargar PDF</button>
-      <button class="btn" id="refresh" type="button">Actualizar</button>
-      <button class="btn" id="settings" type="button">Ajustes</button></div>
+    <div class="status"><span class="dot" id="dot"></span><span id="statusTxt">Cargando…</span></div>
   </header>
+  <div class="bar">
+    <button class="btn primary" id="audit" type="button">Auditar</button>
+    <button class="btn" id="auditAll" type="button">Auditar todos</button>
+    <button class="btn" id="pdf" type="button">Descargar PDF</button>
+    <button class="btn" id="addSite" type="button">+ Sitio</button>
+    <button class="btn" id="refresh" type="button">Actualizar</button>
+    <button class="btn" id="settings" type="button">Ajustes</button>
+  </div>
   <div id="banner"></div>
   <pre id="runlog" class="banner" hidden style="white-space:pre-wrap;font:12.5px/1.5 ui-monospace,Menlo,Consolas,monospace;margin-top:0"></pre>
   <dialog id="setDlg"><div style="display:grid;gap:14px;width:min(88vw,460px)">
@@ -294,7 +303,8 @@ function render(){
   if(S.source!=="live")b.append(el("div",{class:"banner"},S.error||"Sin conexión con la app."));
   const names=(T.clientes&&T.clientes.length?T.clientes:T.comparativa).map(r=>r.nombre);
   if(!S.current||!names.includes(S.current))S.current=names[0];
-  const p=$("#pills");p.replaceChildren();
+  const p=$("#pills");p.replaceChildren();p.hidden=!names.length;
+  $("#audit").disabled=!names.length||S.current==="__cmp";$("#auditAll").disabled=!names.length;$("#pdf").disabled=!names.length||S.current==="__cmp";
   names.forEach(n=>p.append(el("button",{class:"pill",type:"button","aria-pressed":String(n===S.current),text:n+((S.alertas[n]&&S.alertas[n].nivel==="atencion")?" ⚠":""),onclick:()=>{S.current=n;S.sev="all";S.estado="all";S.q="";S.cq="";render();loadSite(n);}})));
   if(names.length>1)p.append(el("button",{class:"pill",type:"button","aria-pressed":String(S.current==="__cmp"),text:"Comparar",onclick:()=>{S.current="__cmp";render();}}));
   renderSite();
@@ -307,8 +317,15 @@ function renderSite(){
   if(S.current==="__cmp"){renderCompare(m,T);return;}
   const row=T.comparativa.find(r=>r.nombre===S.current);
   if(!row){
-    m.append(card("",el("h2",{text:S.current?"Todavía no se auditó "+S.current:"Todavía no hay sitios"}),
-      el("div",{class:"empty",text:S.current?"Tocá «Auditar» para rastrearlo por primera vez.":"Agregá tu primer sitio con «+ Sitio»."})));return;}
+    if(!S.current){
+      m.append(card("",el("h2",{text:"Bienvenido: en tres pasos tenés tu primera auditoría"}),
+        el("ol",{class:"steps"},
+          el("li",{},el("div",{},el("b",{text:"Agregá un sitio. "}),"Poné su dirección; sirve para el tuyo, el de un cliente (con su autorización) o uno de la competencia.")),
+          el("li",{},el("div",{},el("b",{text:"Tocá «Auditar». "}),"La app recorre el sitio en tu computadora; tarda unos minutos y no manda tus datos a ningún lado.")),
+          el("li",{},el("div",{},el("b",{text:"Mirá qué arreglar primero y bajá el PDF. "}),"Cada auditoría se compara con la anterior para ver si mejoraste."))),
+        el("button",{class:"btn primary",type:"button",text:"Agregar mi primer sitio",onclick:()=>$("#siteDlg").showModal()})));return;}
+    m.append(card("",el("h2",{text:"Todavía no se auditó "+S.current}),
+      el("div",{class:"empty",text:"Tocá «Auditar» para rastrearlo por primera vez."})));return;}
   const wb=siteData(S.current),st=S.sites[S.current];
   const hist=wb&&wb.Historico?wb.Historico.rows:[];
   const prev=hist.length>1?hist[hist.length-2]:null;
@@ -332,6 +349,7 @@ function renderSite(){
     k.append(kpi(s[1],v,0,el("div",{class:"note",text:tot?fmt((v||0)/tot*100,0)+"% del total":" "}),"var(--"+s[2]+")",tot?(v||0)/tot*100:0));});
   m.append(k);
   m.append(changeCard(S.current));
+  m.append(fixCard(wb));
 
   // tendencia + donut
   const g=el("div",{class:"grid two section"});
@@ -364,6 +382,23 @@ function changeCard(name){
   const tag={atencion:"Para revisar",mejor:"Mejoró",igual:"Sin cambios",primera:"Primera corrida"}[a.nivel];
   c.append(el("div",{style:"margin-top:6px"},el("span",{class:"tag",style:"color:"+col,text:tag})));
   a.mensajes.forEach(t=>c.append(el("div",{style:"margin-top:6px",text:"• "+t})));
+  return c;
+}
+function fixCard(wb){
+  const c=card("section",el("h2",{text:"Qué arreglar primero"}),el("div",{class:"sub",text:"Ordenado por impacto: gravedad por cantidad de páginas afectadas."}));
+  c.style.marginTop="14px";
+  const D=wb&&wb.Dashboard;
+  const rules=D?D.rows.filter(r=>r.seccion==="regla"):[];
+  if(!D||!rules.length){c.append(el("div",{class:"empty",text:D?"No hay problemas para arreglar. ✓":"Aparece después de la próxima auditoría."}));return c;}
+  const body=el("tbody");
+  rules.slice(0,8).forEach(r=>body.append(el("tr",{},
+    el("td",{},el("span",{class:"tag "+r.extra,text:(SEV.find(s=>s[0]===r.extra)||[0,r.extra])[1]})),
+    el("td",{text:r.clave}),el("td",{class:"num",text:r.valor+(+r.valor===1?" página":" páginas")}),el("td",{text:r.detalle||"—"}))));
+  c.append(el("div",{class:"tablewrap"},el("table",{},el("thead",{},el("tr",{},el("th",{text:"Gravedad"}),el("th",{text:"Regla"}),el("th",{class:"num",text:"Alcance"}),el("th",{text:"Qué hacer"}))),body)));
+  const worst=D.rows.filter(r=>r.seccion==="peor_pagina").slice(0,5);
+  if(worst.length){c.append(el("div",{class:"sub",style:"margin-top:14px"},"Páginas con más problemas"));
+    const wb2=el("tbody");worst.forEach(r=>wb2.append(el("tr",{},el("td",{class:"url",title:r.clave,text:r.clave}),el("td",{class:"num",text:r.extra}))));
+    c.append(el("div",{class:"tablewrap"},el("table",{},wb2)));}
   return c;
 }
 function trendCard(hist,st){
