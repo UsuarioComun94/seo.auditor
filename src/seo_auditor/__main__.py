@@ -75,6 +75,7 @@ class Context:
     output_dir: str
     quiet: bool
     pagespeed: bool = False          # el modo --panel lo activa; con --config, --pagespeed
+    local: object = None             # LocalWorkspace: publicar en una carpeta de la PC en vez de Google
     _services: tuple | None = None
     _perf: tuple | None = None
 
@@ -165,19 +166,24 @@ def audit_site(cfg: ClientConfig, ctx: Context, *, publish: bool, upload_csv: bo
         from .sheets import PublishError, SheetsPublisher, upload_csv_to_drive
 
         try:
-            if not cfg.sheets.spreadsheet_id:
-                raise PublishError("la config no tiene sheets.spreadsheet_id")
-            sheets_svc, drive_svc, sa_email = ctx.services()
-            link = upload_csv_to_drive(drive_svc, cfg.sheets.drive_folder_id, paths["pages"],
-                                       f"{cfg.name}-{run_id}-pages.csv") if upload_csv else ""
-            publisher = SheetsPublisher(sheets_svc, cfg.sheets.spreadsheet_id, ctx.schema)
+            if ctx.local is not None:
+                from .local import LocalStore
+                link = ""
+                publisher = LocalStore(ctx.local, cfg.name, ctx.schema)
+            else:
+                if not cfg.sheets.spreadsheet_id:
+                    raise PublishError("la config no tiene sheets.spreadsheet_id")
+                sheets_svc, drive_svc, sa_email = ctx.services()
+                link = upload_csv_to_drive(drive_svc, cfg.sheets.drive_folder_id, paths["pages"],
+                                           f"{cfg.name}-{run_id}-pages.csv") if upload_csv else ""
+                publisher = SheetsPublisher(sheets_svc, cfg.sheets.spreadsheet_id, ctx.schema)
             publisher.ensure_tabs()
             previous = publisher.read_previous(cfg.domain)
             delta = None
             if previous.last_score is not None:
                 delta = round(score - previous.last_score, 1)
                 print(f"{pre}Puntaje anterior: {previous.last_score} (cambio: {delta:+})")
-            csv_link = link or ("ver artifact del workflow" if upload_csv else "ver pestaña Crawl")
+            csv_link = link or ("ver artifact del workflow" if upload_csv and ctx.local is None else "ver pestaña Crawl")
             tabs = build_tabs(result, issues, run_id, csv_link=csv_link, schema=ctx.schema,
                               previous=previous, score=score, delta=delta, platforms=ctx.platforms)
             publisher.write_all(tabs)
@@ -185,7 +191,7 @@ def audit_site(cfg: ClientConfig, ctx: Context, *, publish: bool, upload_csv: bo
             estados = [r[col] for r in tabs["Issues"]]
             print(f"{pre}Estado de issues: "
                   + (", ".join(f"{n} {e}" for e in ("nuevo", "recurrente", "resuelto") if (n := estados.count(e))) or "sin issues"))
-            print(f"{pre}Publicado en la planilla del sitio ({len(tabs['Crawl'])} filas en Crawl)")
+            print(f"{pre}Publicado en {'la carpeta local' if ctx.local is not None else 'la planilla del sitio'} ({len(tabs['Crawl'])} filas en Crawl)")
         except PublishError as exc:
             print(f"ERROR {pre}publicación: {exc}", file=sys.stderr)
             out.code = 4
@@ -211,14 +217,18 @@ def run_panel(args, ctx: Context) -> int:
     from .sheets import PublishError
 
     panel_id = (args.panel_id or "").strip()
-    if not panel_id:
+    if ctx.local is None and not panel_id:
         print("ERROR: falta el ID de la planilla Panel (--panel-id o la variable SEO_PANEL_ID)", file=sys.stderr)
         return 2
     mask(panel_id)
 
     try:
-        sheets_svc, _, _ = ctx.services()
-        panel = SheetsPanel(sheets_svc, panel_id, ctx.schema)
+        if ctx.local is not None:
+            from .local import LocalPanel
+            panel = LocalPanel(ctx.local, ctx.schema)
+        else:
+            sheets_svc, _, _ = ctx.services()
+            panel = SheetsPanel(sheets_svc, panel_id, ctx.schema)
         panel.ensure_tabs()
         entries = panel.read_clients()
     except PublishError as exc:
@@ -279,14 +289,32 @@ def run_panel(args, ctx: Context) -> int:
     return code
 
 
+def run_pdf(args, ctx: Context) -> int:
+    from .local import safe_name
+    from .pdfreport import build_pdf
+
+    book = ctx.local.read_book(args.pdf)
+    if not book.get("tabs", {}).get("Resumen", {}).get("rows"):
+        print(f"ERROR: no hay una auditoría local de {args.pdf!r}; auditá primero ese sitio", file=sys.stderr)
+        return 2
+    panel = ctx.local.read_panel()
+    out = args.out or str(ctx.local.reports_dir() / f"{safe_name(args.pdf)}.pdf")
+    build_pdf(book, out, site=args.pdf, panel=panel)
+    print(f"PDF listo: {out}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="seo_auditor", description="Auditor SEO autónomo")
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument("--config", help="Ruta al YAML de un sitio")
     source.add_argument("--panel", action="store_true", help="Auditar los sitios activos del Panel (Drive); publica siempre")
+    source.add_argument("--pdf", metavar="SITIO", help="Con --local-dir: generar el informe PDF de un sitio ya auditado")
     parser.add_argument("--panel-id", default=os.environ.get("SEO_PANEL_ID", ""),
                         help="ID de la planilla Panel (por defecto, la variable SEO_PANEL_ID)")
     parser.add_argument("--site", default="all", help="Con --panel: nombre de un sitio, o all (por defecto)")
+    parser.add_argument("--local-dir", help="Carpeta de trabajo local: reemplaza a Google (clientes.csv, libros, PDF)")
+    parser.add_argument("--out", help="Con --pdf: ruta del PDF (por defecto, en informes/)")
     parser.add_argument("--validate-only", action="store_true", help="Solo validar la config y salir")
     parser.add_argument("--output-dir", default="output", help="Dónde guardar los CSV (por defecto: output/)")
     parser.add_argument("--expected", help="YAML de issues esperados (fixture): falla si falta alguno")
@@ -300,6 +328,18 @@ def main(argv: list[str] | None = None) -> int:
                   output_dir=args.output_dir, quiet=args.quiet or args.panel,
                   pagespeed=args.panel or args.pagespeed)
 
+    if args.local_dir:
+        from .local import LocalWorkspace
+        ctx.local = LocalWorkspace(args.local_dir)
+        ctx.local.init()
+        if not args.output_dir or args.output_dir == "output":
+            ctx.output_dir = str(ctx.local.root / "crudos")
+    elif args.pdf:
+        print("ERROR: --pdf necesita --local-dir", file=sys.stderr)
+        return 2
+
+    if args.pdf:
+        return run_pdf(args, ctx)
     if args.panel:
         return run_panel(args, ctx)
 
@@ -317,7 +357,7 @@ def main(argv: list[str] | None = None) -> int:
     print(f"Config válida: {cfg.name} | {cfg.domain} | modo={cfg.mode} | max_urls={cfg.crawl.max_urls}")
     if args.validate_only:
         return 0
-    return audit_site(cfg, ctx, publish=args.publish, upload_csv=True, check_public=False,
+    return audit_site(cfg, ctx, publish=args.publish or ctx.local is not None, upload_csv=True, check_public=False,
                       expected=args.expected).code
 
 

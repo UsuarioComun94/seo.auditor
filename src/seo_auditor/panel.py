@@ -43,10 +43,11 @@ def _number(value, default, cast):
         raise ValueError(f"no es un número: {value!r}") from None
 
 
-def parse_clients(header: list, rows: list[list]) -> list[SiteEntry]:
+def parse_clients(header: list, rows: list[list], require_sheet: bool = True) -> list[SiteEntry]:
     """Convierte las filas de la pestaña Clientes en SiteEntry. Las filas totalmente vacías se ignoran."""
     cols = [str(h).strip().lower() for h in header]
-    missing = [c for c in REQUIRED_COLUMNS if c not in cols]
+    required = REQUIRED_COLUMNS if require_sheet else tuple(c for c in REQUIRED_COLUMNS if c != "spreadsheet_id")
+    missing = [c for c in required if c not in cols]
     if missing:
         raise PublishError("la pestaña Clientes no tiene las columnas: " + ", ".join(missing))
 
@@ -103,7 +104,7 @@ def parse_clients(header: list, rows: list[list]) -> list[SiteEntry]:
         except ConfigError as exc:
             entry.errors.extend(exc.errors)
             continue
-        if not entry.cfg.sheets.spreadsheet_id:
+        if require_sheet and not entry.cfg.sheets.spreadsheet_id:
             entry.errors.append("falta spreadsheet_id (la planilla del sitio)")
             entry.cfg = None
     return entries
