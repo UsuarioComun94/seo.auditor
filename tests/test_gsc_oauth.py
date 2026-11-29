@@ -1,6 +1,7 @@
 import base64
 import hashlib
 import json
+import os
 import threading
 import time
 import urllib.request
@@ -97,7 +98,9 @@ def test_token_store_is_private(tmp_path):
     s = TokenStore(tmp_path)
     assert s.load() is None
     s.save("cid", "sec", "R1")
-    assert s.load()["refresh_token"] == "R1" and (s.path.stat().st_mode & 0o077) == 0
+    assert s.load()["refresh_token"] == "R1"
+    if os.name != "nt":
+        assert (s.path.stat().st_mode & 0o077) == 0
     s.delete()
     assert s.load() is None
 

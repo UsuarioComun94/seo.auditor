@@ -1,6 +1,7 @@
 """App local: servidor en 127.0.0.1, token, agregar sitio, auditar y PDF."""
 
 import json
+import os
 import time
 import urllib.error
 import urllib.request
@@ -96,7 +97,9 @@ def test_settings_schedule_psi_google_and_scheduled_run(app, monkeypatch, fixtur
 
     assert call(srv, token, "/api/settings", {"psi_key": "tiene espacio"})[0] == 400
     assert call(srv, token, "/api/settings", {"psi_key": "AIzaFAKEKEY"})[0] == 200
-    assert (ws.root / "pagespeed.key").read_text() == "AIzaFAKEKEY" and (ws.root / "pagespeed.key").stat().st_mode & 0o077 == 0
+    assert (ws.root / "pagespeed.key").read_text() == "AIzaFAKEKEY"
+    if os.name != "nt":                       # en Windows los permisos van por ACL del perfil, no por bits
+        assert (ws.root / "pagespeed.key").stat().st_mode & 0o077 == 0
     assert call(srv, token, "/api/google/connect", {"client_id": ""})[0] == 400
     assert call(srv, token, "/api/google/disconnect", {})[0] == 200
 
