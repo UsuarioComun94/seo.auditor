@@ -20,8 +20,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from seo_auditor.local import CLIENTES_HEADER, LocalWorkspace, safe_name
+from seo_auditor.alerts import compare as compare_changes
+from seo_auditor.local import CLIENTES_HEADER, LocalWorkspace, _read_json, _write_json, safe_name
 from seo_auditor.panel import parse_clients
+
+from . import browser, scheduler
 
 WEB = Path(__file__).parent / "web"
 MAX_BODY = 64 * 1024
@@ -41,6 +44,57 @@ def book_for_web(book: dict) -> dict:
     return {name: {"rows": _objs(t), "total": len(t.get("rows", []))} for name, t in book.get("tabs", {}).items()}
 
 
+def apply_env(ws: LocalWorkspace) -> None:
+    """Variables que el motor lee: navegador de renderizado y clave de PageSpeed (guardada solo en tu carpeta)."""
+    if browser.installed(ws.root):
+        browser.use_folder(ws.root)
+    key = ws.root / "pagespeed.key"
+    if key.exists():
+        os.environ["PSI_API_KEY"] = key.read_text(encoding="utf-8").strip()
+
+
+def update_alerts(ws: LocalWorkspace) -> dict:
+    out = {site: compare_changes(ws.read_book(site)) for site in ws.sites()}
+    _write_json(ws.root / "alertas.json", out)
+    return out
+
+
+def audit(ws: LocalWorkspace, site: str, quiet: bool = False) -> int:
+    from seo_auditor.__main__ import main
+    apply_env(ws)
+    argv = ["--panel", "--local-dir", str(ws.root), "--site", site] + (["--quiet"] if quiet else [])
+    code = main(argv)
+    update_alerts(ws)
+    return code
+
+
+class Jobs:
+    """Tareas largas de Ajustes (bajar el navegador, conectar Google), una por nombre."""
+
+    def __init__(self):
+        self.lock, self.state = threading.Lock(), {}
+
+    def start(self, name: str, fn) -> bool:
+        with self.lock:
+            if self.state.get(name, {}).get("running"):
+                return False
+            self.state[name] = {"running": True, "ok": None, "msg": ""}
+
+        def run():
+            try:
+                ok, msg = fn()
+            except BaseException as exc:  # noqa: BLE001
+                ok, msg = False, str(exc) or type(exc).__name__
+            with self.lock:
+                self.state[name] = {"running": False, "ok": ok, "msg": msg}
+        threading.Thread(target=run, daemon=True).start()
+        return True
+
+    def snapshot(self) -> dict:
+        with self.lock:
+            return {k: dict(v) for k, v in self.state.items()}
+
+
 class Runner:
     """Una auditoría a la vez, en un hilo, con el registro a la vista."""
 
@@ -57,12 +111,11 @@ class Runner:
         return True
 
     def _run(self, site: str) -> None:
-        from seo_auditor.__main__ import main
         buf = io.StringIO()
         code = 1
         try:
             with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
-                code = main(["--panel", "--local-dir", str(self.ws.root), "--site", site])
+                code = audit(self.ws, site)
         except BaseException as exc:  # noqa: BLE001 - nunca dejar el estado colgado
             buf.write(f"\nERROR: {type(exc).__name__}: {exc}\n")
         with self.lock:
@@ -73,7 +126,8 @@ class Runner:
             return dict(self.state)
 
 
-def make_handler(ws: LocalWorkspace, runner: Runner, token: str, port: int):
+def make_handler(ws: LocalWorkspace, runner: Runner, token: str, port: int, jobs: Jobs | None = None):
+    jobs = jobs or Jobs()
     allowed_hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
 
     class H(BaseHTTPRequestHandler):
@@ -129,9 +183,12 @@ def make_handler(ws: LocalWorkspace, runner: Runner, token: str, port: int):
                 panel = ws.read_panel()
                 return self._json(200, {
                     "clientes": _read_clientes(ws), "comparativa": _objs(panel.get("Comparativa", {})),
-                    "benchmark": _objs(panel.get("Benchmark", {})), "run": runner.snapshot(), "root": str(ws.root)})
+                    "benchmark": _objs(panel.get("Benchmark", {})), "run": runner.snapshot(), "root": str(ws.root),
+                    "alertas": _read_json(ws.root / "alertas.json", {}), "ajustes": _settings(ws)})
             if url.path == "/api/status":
                 return self._json(200, runner.snapshot())
+            if url.path == "/api/tasks":
+                return self._json(200, {"tareas": jobs.snapshot(), "ajustes": _settings(ws)})
             if url.path == "/api/site":
                 name = self._known((parse_qs(url.query).get("name") or [""])[0])
                 if not name:
@@ -158,6 +215,31 @@ def make_handler(ws: LocalWorkspace, runner: Runner, token: str, port: int):
                 return self._json(200, {"started": True})
             if path == "/api/site":
                 return self._save_site(data)
+            if path == "/api/schedule":
+                return self._schedule(data)
+            if path == "/api/settings":
+                return self._settings_save(data)
+            if path == "/api/browser/install":
+                if not jobs.start("navegador", lambda: browser.install(ws.root)):
+                    return self._json(409, {"error": "Ya se está instalando."})
+                return self._json(200, {"started": True})
+            if path == "/api/google/connect":
+                cid, sec = str(data.get("client_id", "")).strip(), str(data.get("client_secret", "")).strip()
+                if not cid or len(cid) > 300 or len(sec) > 300:
+                    return self._json(400, {"error": "Pegá el ID de cliente de Google."})
+
+                def connect():
+                    from seo_auditor.gsc_oauth import TokenStore, authorize
+                    rt = authorize(cid, sec, webbrowser.open)
+                    TokenStore(ws.root).save(cid, sec, rt)
+                    return True, "Google conectado."
+                if not jobs.start("google", connect):
+                    return self._json(409, {"error": "Ya hay una conexión en curso."})
+                return self._json(200, {"started": True})
+            if path == "/api/google/disconnect":
+                from seo_auditor.gsc_oauth import TokenStore
+                TokenStore(ws.root).delete()
+                return self._json(200, {"ok": True})
             if path == "/api/pdf":
                 name = self._known(data.get("name", ""))
                 if not name:
@@ -173,13 +255,43 @@ def make_handler(ws: LocalWorkspace, runner: Runner, token: str, port: int):
                 return self._json(200, {"path": str(out)})
             self._json(404, {"error": "no existe"})
 
+        def _schedule(self, d: dict) -> None:
+            try:
+                if d.get("enabled"):
+                    day, hour = int(d.get("day", 0)), int(d.get("hour", 9))
+                    text = scheduler.install(ws.root, day, hour)
+                    _write_json(ws.root / "programacion.json", {"enabled": True, "day": day, "hour": hour, "texto": text})
+                else:
+                    scheduler.remove()
+                    _write_json(ws.root / "programacion.json", {"enabled": False})
+            except (scheduler.ScheduleError, ValueError, TypeError) as exc:
+                return self._json(400, {"error": str(exc)})
+            self._json(200, {"ok": True, "ajustes": _settings(ws)})
+
+        def _settings_save(self, d: dict) -> None:
+            if "psi_key" in d:
+                key = str(d["psi_key"]).strip()
+                if len(key) > 200 or any(c.isspace() for c in key):
+                    return self._json(400, {"error": "La clave de PageSpeed no parece válida."})
+                path = ws.root / "pagespeed.key"
+                if key:
+                    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+                    with os.fdopen(fd, "w", encoding="utf-8") as fh:
+                        fh.write(key)
+                else:
+                    path.unlink(missing_ok=True)
+                    os.environ.pop("PSI_API_KEY", None)
+            self._json(200, {"ok": True, "ajustes": _settings(ws)})
+
         def _save_site(self, d: dict) -> None:
             row = {c: "" for c in CLIENTES_HEADER}
             row.update({
                 "nombre": str(d.get("nombre", "")).strip(), "dominio": str(d.get("dominio", "")).strip(),
                 "modo": str(d.get("modo", "own")).strip().lower(), "activo": "TRUE" if d.get("activo", True) else "FALSE",
                 "autorizado": "TRUE" if d.get("autorizado") else "", "render_js": "TRUE" if d.get("render_js") else "",
-                "max_urls": str(d.get("max_urls", "") or ""), "notas": str(d.get("notas", ""))[:200]})
+                "max_urls": str(d.get("max_urls", "") or ""), "notas": str(d.get("notas", ""))[:200],
+                "search_console": str(d.get("search_console", "")).strip()[:200],
+                "pagespeed": "TRUE" if d.get("pagespeed", True) else "FALSE"})
             if row["modo"] not in MODES:
                 return self._json(400, {"error": "el modo debe ser own, client o competitor"})
             ents = parse_clients(CLIENTES_HEADER, [[row[c] for c in CLIENTES_HEADER]], require_sheet=False)
@@ -205,6 +317,13 @@ def make_handler(ws: LocalWorkspace, runner: Runner, token: str, port: int):
     return H
 
 
+def _settings(ws: LocalWorkspace) -> dict:
+    from seo_auditor.gsc_oauth import TokenStore
+    return {"programacion": _read_json(ws.root / "programacion.json", {"enabled": False}),
+            "navegador": browser.installed(ws.root), "google": TokenStore(ws.root).load() is not None,
+            "psi": (ws.root / "pagespeed.key").exists(), "dias": scheduler.DAYS}
+
+
 def _read_clientes(ws: LocalWorkspace) -> list[dict]:
     ws.init()
     with ws.clientes.open(newline="", encoding="utf-8-sig") as fh:
@@ -217,15 +336,40 @@ def start_server(root: Path | None = None):
     ws.init()
     token = secrets.token_urlsafe(24)
     runner = Runner(ws)
+    apply_env(ws)
     srv = ThreadingHTTPServer(("127.0.0.1", 0), BaseHTTPRequestHandler)
     srv.RequestHandlerClass = make_handler(ws, runner, token, srv.server_address[1])
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     return srv, token, ws
 
 
+def run_scheduled(ws: LocalWorkspace) -> int:
+    """Auditoría semanal sin ventana: audita todo, guarda el registro y avisa si algo empeoró."""
+    ws.init()
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
+        code = audit(ws, "all", quiet=True)
+    with (ws.root / "registro.log").open("a", encoding="utf-8") as fh:
+        fh.write(f"\n=== {__import__('datetime').datetime.now():%Y-%m-%d %H:%M} (código {code}) ===\n{buf.getvalue()[-4000:]}")
+    alerts = _read_json(ws.root / "alertas.json", {})
+    bad = [f"{n}: {a['mensajes'][0]}" for n, a in alerts.items() if a.get("nivel") == "atencion"]
+    if bad:
+        scheduler.notify(f"SEO Auditor: {len(bad)} sitio(s) para revisar", " · ".join(bad))
+    else:
+        scheduler.notify("SEO Auditor", "Auditoría semanal lista: sin cambios importantes." if code == 0 else
+                         "La auditoría semanal terminó con avisos; mirá el registro.")
+    return code
+
+
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
-    srv, token, ws = start_server()
+    root = None
+    if "--home" in argv and argv.index("--home") + 1 < len(argv):
+        root = Path(argv[argv.index("--home") + 1])
+    if "--run-scheduled" in argv:
+        ws = LocalWorkspace(root or default_root())
+        return run_scheduled(ws)
+    srv, token, ws = start_server(root)
     url = f"http://127.0.0.1:{srv.server_address[1]}/"
     if "--selftest" in argv:
         import urllib.request
@@ -247,6 +391,12 @@ def main(argv: list[str] | None = None) -> int:
         except Exception as exc:  # noqa: BLE001
             ok = False
             lines.append(f"FALLA reglas/esquema/PDF: {type(exc).__name__}: {exc}")
+        try:
+            from . import browser as _b
+            cmd = _b.driver_command()
+            lines.append("OK   instalador del navegador presente" if Path(cmd[0]).exists() else "AVISO falta el instalador del navegador")
+        except Exception as exc:  # noqa: BLE001
+            lines.append(f"AVISO instalador del navegador no disponible ({type(exc).__name__})")
         try:
             import webview  # noqa: F401
             lines.append("OK   pywebview presente")

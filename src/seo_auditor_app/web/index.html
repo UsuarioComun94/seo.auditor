@@ -106,10 +106,32 @@ input[type=search],select{font:inherit;font-size:13px;padding:6px 10px;border:1p
       <button class="btn" id="audit" type="button">Auditar</button>
       <button class="btn" id="auditAll" type="button">Auditar todos</button>
       <button class="btn" id="pdf" type="button">Descargar PDF</button>
-      <button class="btn" id="refresh" type="button">Actualizar</button></div>
+      <button class="btn" id="refresh" type="button">Actualizar</button>
+      <button class="btn" id="settings" type="button">Ajustes</button></div>
   </header>
   <div id="banner"></div>
   <pre id="runlog" class="banner" hidden style="white-space:pre-wrap;font:12.5px/1.5 ui-monospace,Menlo,Consolas,monospace;margin-top:0"></pre>
+  <dialog id="setDlg"><div style="display:grid;gap:14px;width:min(88vw,460px)">
+    <h2>Ajustes</h2>
+    <section><h2 style="font-size:14px">Auditoría semanal automática</h2>
+      <div class="sub" id="schedTxt"></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;align-items:center">
+        <select id="schedDay" aria-label="Día"></select><select id="schedHour" aria-label="Hora"></select>
+        <button class="btn" id="schedOn" type="button">Activar</button><button class="btn" id="schedOff" type="button">Desactivar</button></div>
+      <div class="sub">Corre sola, con la app cerrada, pero solo si la computadora está prendida a esa hora.</div></section>
+    <section><h2 style="font-size:14px">Sitios con JavaScript</h2>
+      <div class="sub" id="jsTxt"></div>
+      <button class="btn" id="jsInstall" type="button" style="margin-top:8px">Instalar navegador (≈150 MB, una vez)</button></section>
+    <section><h2 style="font-size:14px">Velocidad (PageSpeed)</h2>
+      <div class="sub" id="psiTxt"></div>
+      <div style="display:flex;gap:8px;margin-top:8px"><input id="psiKey" type="password" placeholder="Clave de la API de PageSpeed" style="flex:1" autocomplete="off"><button class="btn" id="psiSave" type="button">Guardar</button></div></section>
+    <section><h2 style="font-size:14px">Search Console (tu cuenta de Google)</h2>
+      <div class="sub" id="gTxt"></div>
+      <div style="display:grid;gap:8px;margin-top:8px"><input id="gId" placeholder="ID de cliente de Google (OAuth, app de escritorio)"><input id="gSec" type="password" placeholder="Secreto del cliente (si Google te dio uno)" autocomplete="off">
+      <div style="display:flex;gap:8px"><button class="btn" id="gOn" type="button">Conectar</button><button class="btn" id="gOff" type="button">Desconectar</button></div></div></section>
+    <div id="setMsg" class="sub" role="status"></div>
+    <div style="text-align:right"><button class="btn" id="setClose" type="button">Cerrar</button></div>
+  </div></dialog>
   <dialog id="siteDlg"><form id="siteForm" method="dialog" style="display:grid;gap:10px;min-width:min(86vw,360px)">
     <h2>Agregar o editar un sitio</h2>
     <label>Nombre corto<br><input name="nombre" required maxlength="60" style="width:100%"></label>
@@ -117,6 +139,8 @@ input[type=search],select{font:inherit;font-size:13px;padding:6px 10px;border:1p
     <label>Tipo<br><select name="modo"><option value="own">Propio</option><option value="client">Cliente (con autorización)</option><option value="competitor">Competencia</option></select></label>
     <label><input type="checkbox" name="autorizado"> Tengo autorización del dueño (clientes)</label>
     <label><input type="checkbox" name="render_js"> El sitio necesita JavaScript (Google Sites, apps)</label>
+    <label>Propiedad de Search Console (opcional)<br><input name="search_console" placeholder="sc-domain:ejemplo.com" style="width:100%"></label>
+    <label><input type="checkbox" name="pagespeed" checked> Medir velocidad con PageSpeed</label>
     <label>Máximo de páginas<br><input name="max_urls" type="number" min="1" max="10000" placeholder="1000"></label>
     <div id="siteErr" class="down" role="alert"></div>
     <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" id="cancelSite" type="button">Cancelar</button><button class="btn" type="submit">Guardar</button></div>
@@ -204,7 +228,7 @@ function countTo(node,target,dec=0){
 let delay=0;const card=(cls,...k)=>{const c=el("div",{class:"card "+(cls||"")},...k);c.style.animationDelay=(delay++*60)+"ms";return c;};
 
 /* ---------- Estado ---------- */
-const S={source:"snapshot",at:null,panel:null,sites:{},current:null,sev:"all",estado:"all",q:"",cq:"",error:null};
+const S={alertas:{},aj:{},source:"snapshot",at:null,panel:null,sites:{},current:null,sev:"all",estado:"all",q:"",cq:"",error:null};
 const tstate=()=>S.panel||SNAP;
 
 /* ---------- Carga (servidor local) ---------- */
@@ -219,7 +243,7 @@ async function loadLive(){
   try{
     const st=await api("/api/state");
     S.panel={at:Date.now(),clientes:st.clientes,comparativa:st.comparativa,benchmark:st.benchmark,sites:{}};
-    S.source="live";S.at=Date.now();S.error=null;S.root=st.root;S.sites={};
+    S.source="live";S.at=Date.now();S.error=null;S.root=st.root;S.sites={};S.alertas=st.alertas||{};S.aj=st.ajustes||{};
     const names=(st.clientes.length?st.clientes:st.comparativa).map(r=>r.nombre);
     if(!S.current||(S.current!=="__cmp"&&!names.includes(S.current)))S.current=names[0];
     if(st.run&&st.run.running)watchRun();
@@ -271,7 +295,7 @@ function render(){
   const names=(T.clientes&&T.clientes.length?T.clientes:T.comparativa).map(r=>r.nombre);
   if(!S.current||!names.includes(S.current))S.current=names[0];
   const p=$("#pills");p.replaceChildren();
-  names.forEach(n=>p.append(el("button",{class:"pill",type:"button","aria-pressed":String(n===S.current),text:n,onclick:()=>{S.current=n;S.sev="all";S.estado="all";S.q="";S.cq="";render();loadSite(n);}})));
+  names.forEach(n=>p.append(el("button",{class:"pill",type:"button","aria-pressed":String(n===S.current),text:n+((S.alertas[n]&&S.alertas[n].nivel==="atencion")?" ⚠":""),onclick:()=>{S.current=n;S.sev="all";S.estado="all";S.q="";S.cq="";render();loadSite(n);}})));
   if(names.length>1)p.append(el("button",{class:"pill",type:"button","aria-pressed":String(S.current==="__cmp"),text:"Comparar",onclick:()=>{S.current="__cmp";render();}}));
   renderSite();
 }
@@ -307,6 +331,7 @@ function renderSite(){
   SEV.forEach(s=>{const key={critical:"criticos",high:"altos",medium:"medios",low:"bajos"}[s[0]];const v=num(row[key]);
     k.append(kpi(s[1],v,0,el("div",{class:"note",text:tot?fmt((v||0)/tot*100,0)+"% del total":" "}),"var(--"+s[2]+")",tot?(v||0)/tot*100:0));});
   m.append(k);
+  m.append(changeCard(S.current));
 
   // tendencia + donut
   const g=el("div",{class:"grid two section"});
@@ -330,6 +355,17 @@ function renderSite(){
   m.append(crawlCard(wb,st));
 }
 
+function changeCard(name){
+  const a=S.alertas[name];
+  const c=card("section",el("h2",{text:"Qué cambió desde la corrida anterior"}));
+  c.style.marginTop="14px";
+  if(!a||a.nivel==="sin_datos"){c.append(el("div",{class:"empty",text:"Todavía no hay una corrida para comparar."}));return c;}
+  const col={atencion:"var(--bad)",mejor:"var(--good)",igual:"var(--muted)",primera:"var(--muted)"}[a.nivel];
+  const tag={atencion:"Para revisar",mejor:"Mejoró",igual:"Sin cambios",primera:"Primera corrida"}[a.nivel];
+  c.append(el("div",{style:"margin-top:6px"},el("span",{class:"tag",style:"color:"+col,text:tag})));
+  a.mensajes.forEach(t=>c.append(el("div",{style:"margin-top:6px",text:"• "+t})));
+  return c;
+}
 function trendCard(hist,st){
   const c=card("",el("h2",{text:"Evolución del puntaje"}),el("div",{class:"sub",text:"Cada punto es una corrida. Subir es mejorar."}));
   const pts=hist.map(h=>({v:num(h.puntaje),d:h.fecha_utc})).filter(p=>p.v!=null);
@@ -522,6 +558,39 @@ function renderCompare(m,T){
   m.append(c2);
 }
 
+/* ---------- Ajustes ---------- */
+function fillSettings(){
+  const a=S.aj||{},p=a.programacion||{};
+  $("#schedTxt").textContent=p.enabled?"Activa: "+(p.texto||""):"No está programada.";
+  $("#jsTxt").textContent=a.navegador?"Listo: el navegador de renderizado está instalado.":"Hace falta solo para Google Sites o páginas armadas con JavaScript.";
+  $("#jsInstall").hidden=!!a.navegador;
+  $("#psiTxt").textContent=a.psi?"Hay una clave guardada en tu computadora.":"Sin clave, Google limita mucho las mediciones. Es gratis en Google Cloud.";
+  $("#gTxt").textContent=a.google?"Conectado: se leen clics e impresiones de las propiedades que pongas en cada sitio.":"Sin conectar. Pasos en docs/APP.md (crear el ID de cliente de Google).";
+  $("#gOff").hidden=!a.google;
+}
+async function pollTasks(){
+  for(;;){
+    let j;try{j=await api("/api/tasks");}catch(e){return;}
+    S.aj=j.ajustes;fillSettings();
+    const t=Object.entries(j.tareas||{});
+    const run=t.some(([k,v])=>v.running);
+    $("#setMsg").textContent=t.map(([k,v])=>(v.running?"Trabajando en "+k+"…":(v.ok?"✓ ":"✗ ")+v.msg)).join("  ");
+    if(!run)return;
+    await new Promise(r=>setTimeout(r,2000));
+  }
+}
+const dayS=$("#schedDay"),hourS=$("#schedHour");
+["lunes","martes","miércoles","jueves","viernes","sábado","domingo"].forEach((d,i)=>dayS.append(el("option",{value:i,text:d})));
+for(let h=0;h<24;h++)hourS.append(el("option",{value:h,text:String(h).padStart(2,"0")+":00",selected:h===9}));
+$("#settings").addEventListener("click",()=>{fillSettings();$("#setMsg").textContent="";$("#setDlg").showModal();});
+$("#setClose").addEventListener("click",()=>$("#setDlg").close());
+async function sched(on){try{const j=await api("/api/schedule",{enabled:on,day:+dayS.value,hour:+hourS.value});S.aj=j.ajustes;fillSettings();$("#setMsg").textContent=on?"Programada.":"Desactivada.";}catch(e){$("#setMsg").textContent=e.message;}}
+$("#schedOn").addEventListener("click",()=>sched(true));$("#schedOff").addEventListener("click",()=>sched(false));
+$("#jsInstall").addEventListener("click",async()=>{try{await api("/api/browser/install",{});$("#setMsg").textContent="Descargando el navegador…";pollTasks();}catch(e){$("#setMsg").textContent=e.message;}});
+$("#psiSave").addEventListener("click",async()=>{try{const j=await api("/api/settings",{psi_key:$("#psiKey").value});$("#psiKey").value="";S.aj=j.ajustes;fillSettings();$("#setMsg").textContent="Guardado.";}catch(e){$("#setMsg").textContent=e.message;}});
+$("#gOn").addEventListener("click",async()=>{try{await api("/api/google/connect",{client_id:$("#gId").value,client_secret:$("#gSec").value});$("#setMsg").textContent="Se abrió el navegador: aceptá el permiso de lectura.";pollTasks();}catch(e){$("#setMsg").textContent=e.message;}});
+$("#gOff").addEventListener("click",async()=>{await api("/api/google/disconnect",{});const j=await api("/api/tasks");S.aj=j.ajustes;fillSettings();$("#setMsg").textContent="Desconectado.";});
+
 /* ---------- Arranque ---------- */
 $("#refresh").addEventListener("click",loadLive);
 $("#audit").addEventListener("click",()=>startAudit(S.current&&S.current!=="__cmp"?S.current:"all"));
@@ -532,7 +601,7 @@ $("#cancelSite").addEventListener("click",()=>$("#siteDlg").close());
 $("#siteForm").addEventListener("submit",async e=>{
   e.preventDefault();const f=new FormData(e.target);const err=$("#siteErr");err.textContent="";
   try{
-    await api("/api/site",{nombre:f.get("nombre"),dominio:f.get("dominio"),modo:f.get("modo"),autorizado:f.get("autorizado")==="on",render_js:f.get("render_js")==="on",max_urls:f.get("max_urls")});
+    await api("/api/site",{nombre:f.get("nombre"),dominio:f.get("dominio"),modo:f.get("modo"),autorizado:f.get("autorizado")==="on",render_js:f.get("render_js")==="on",search_console:f.get("search_console"),pagespeed:f.get("pagespeed")==="on",max_urls:f.get("max_urls")});
     $("#siteDlg").close();e.target.reset();S.current=String(f.get("nombre")).trim();await loadLive();
   }catch(x){err.textContent=x.message;}
 });

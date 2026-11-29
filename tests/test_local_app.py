@@ -79,3 +79,35 @@ def test_audit_then_pdf_end_to_end(app, monkeypatch, fixture_server):
     assert code == 200
     pdf = json.loads(body)["path"]
     assert open(pdf, "rb").read(5) == b"%PDF-"
+
+
+def test_settings_schedule_psi_google_and_scheduled_run(app, monkeypatch, fixture_server, tmp_path):
+    monkeypatch.setenv("PSI_API_KEY", "")
+    from seo_auditor_app import local_app, scheduler
+    srv, token, ws = app
+    calls = []
+    monkeypatch.setattr(scheduler, "install", lambda home, d, h, **k: calls.append(("on", d, h)) or "Cada lunes a las 09:00")
+    monkeypatch.setattr(scheduler, "remove", lambda **k: calls.append(("off",)))
+    assert call(srv, token, "/api/schedule", {"enabled": True, "day": 0, "hour": 9})[0] == 200
+    aj = json.loads(call(srv, token, "/api/tasks")[1])["ajustes"]
+    assert aj["programacion"]["enabled"] and aj["programacion"]["texto"].startswith("Cada lunes")
+    assert call(srv, token, "/api/schedule", {"enabled": True, "day": "x", "hour": 9})[0] == 400
+    assert call(srv, token, "/api/schedule", {"enabled": False})[0] == 200 and calls[-1] == ("off",)
+
+    assert call(srv, token, "/api/settings", {"psi_key": "tiene espacio"})[0] == 400
+    assert call(srv, token, "/api/settings", {"psi_key": "AIzaFAKEKEY"})[0] == 200
+    assert (ws.root / "pagespeed.key").read_text() == "AIzaFAKEKEY" and (ws.root / "pagespeed.key").stat().st_mode & 0o077 == 0
+    assert call(srv, token, "/api/google/connect", {"client_id": ""})[0] == 400
+    assert call(srv, token, "/api/google/disconnect", {})[0] == 200
+
+    # corrida programada: audita todo, deja registro y alertas, y avisa
+    monkeypatch.setattr(cli, "is_public_host", lambda h: True)
+    monkeypatch.delenv("PSI_API_KEY", raising=False)
+    notes = []
+    monkeypatch.setattr(scheduler, "notify", lambda t, x, **k: notes.append((t, x)) or True)
+    base = fixture_server.origin + "/seo.auditor/"
+    assert call(srv, token, "/api/site", {"nombre": "Uno", "dominio": base, "modo": "own", "pagespeed": False})[0] == 200
+    assert local_app.run_scheduled(ws) == 0 and local_app.run_scheduled(ws) == 0
+    assert "===" in (ws.root / "registro.log").read_text() and notes
+    state = json.loads(call(srv, token, "/api/state")[1])
+    assert state["alertas"]["Uno"]["nivel"] in ("igual", "mejor", "atencion")

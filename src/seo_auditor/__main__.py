@@ -62,7 +62,13 @@ def build_perf_clients() -> tuple:
     return PsiClient(key), (CruxClient(key) if key else None)
 
 
-def build_gsc_service():
+def build_gsc_service(local=None):
+    if local is not None:                 # modo local: tu cuenta de Google, si la conectaste
+        from .gsc_oauth import OAuthError, RestGscService, TokenStore
+        store = TokenStore(local.root)
+        if not store.load():
+            raise OAuthError("Google no está conectado: conectalo en Ajustes de la app")
+        return RestGscService(store)
     from .sheets import build_gsc_service as _build
     return _build()
 
@@ -129,15 +135,17 @@ def audit_site(cfg: ClientConfig, ctx: Context, *, publish: bool, upload_csv: bo
         print(f"{pre}Rendimiento: {result.perf_status}")
     if publish and cfg.search_console and cfg.mode in ("own", "client"):
         try:
-            result.gsc = gsc_fetch(build_gsc_service(), cfg.search_console)
+            result.gsc = gsc_fetch(build_gsc_service(ctx.local) if ctx.local is not None else build_gsc_service(), cfg.search_console)
             result.gsc_status = "ok"
             print(f"{pre}Search Console: {len(result.gsc['pages'])} páginas y {len(result.gsc['queries'])} consultas")
         except GscError as exc:
             result.gsc_status = "no_disponible"
-            print(f"AVISO {pre}{exc}; ¿el service account tiene permiso en la propiedad?", file=sys.stderr)
+            who = "tu cuenta de Google" if ctx.local is not None else "el service account"
+            print(f"AVISO {pre}{exc}; ¿{who} tiene permiso en la propiedad?", file=sys.stderr)
         except Exception as exc:  # noqa: BLE001 - nunca frena el resto de la auditoría
             result.gsc_status = "no_disponible"
-            print(f"AVISO {pre}Search Console no disponible: {type(exc).__name__}", file=sys.stderr)
+            detail = f" ({exc})" if type(exc).__name__ == "OAuthError" else f": {type(exc).__name__}"
+            print(f"AVISO {pre}Search Console no disponible{detail}", file=sys.stderr)
 
     weights = ctx.schema.get("severity_weights", {})
     scale = ctx.schema.get("score_scale", DEFAULT_SCALE)

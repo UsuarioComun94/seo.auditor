@@ -26,10 +26,26 @@ SEO Auditor/
 ```
 Para cambiar la carpeta, definí la variable de entorno `SEO_AUDITOR_HOME`. Para hacer copia de seguridad, copiá la carpeta.
 
+## Ajustes (botón «Ajustes»)
+- **Auditoría semanal automática:** elegís día y hora y la app crea una tarea del sistema (Windows: Programador de tareas; macOS: LaunchAgent; Linux: cron). Corre con la app cerrada, **solo si la computadora está prendida** a esa hora, deja el detalle en `registro.log` y te avisa con una notificación si algo empeoró.
+- **Sitios con JavaScript:** botón para bajar una vez el navegador de renderizado (≈150 MB) a `SEO Auditor/navegador`. Hace falta para Google Sites y páginas armadas con JavaScript.
+- **Velocidad (PageSpeed):** pegá tu clave gratuita de la API de PageSpeed. Se guarda solo en tu carpeta. Sin clave, Google corta las mediciones enseguida.
+- **Search Console con tu cuenta de Google:**
+  1. En [Google Cloud](https://console.cloud.google.com/) abrí tu proyecto y activá la **Search Console API**.
+  2. *APIs y servicios → Pantalla de consentimiento*: tipo Externo, agregate como usuario de prueba.
+  3. *Credenciales → Crear credenciales → ID de cliente de OAuth → Aplicación de escritorio*. Copiá el ID (y el secreto, si lo muestra).
+  4. En la app: Ajustes → pegá los datos → **Conectar**. Se abre el navegador; aceptá el permiso de **solo lectura**.
+  5. En cada sitio, completá «Propiedad de Search Console» (`sc-domain:ejemplo.com` o `https://ejemplo.com/`). Tu cuenta tiene que tener acceso a esa propiedad.
+
+  Nota: no pude comprobar con Google si, con la app en modo «Prueba», el permiso vence a los pocos días. Si la conexión caduca, volvé a tocar Conectar.
+
+## Qué avisa y cómo
+Después de cada corrida el panel muestra «Qué cambió desde la corrida anterior»: caída de 3 o más puntos, problemas críticos o altos nuevos, y lo que se resolvió. Los sitios con algo para revisar llevan ⚠ en su pestaña, y el PDF incluye la misma sección.
+
 ## Límites de esta versión
-- **Sitios que necesitan JavaScript** (Google Sites, apps de una sola página): la app instalada no trae el navegador de renderizado, así que los resultados pueden ser parciales. Esos sitios se siguen auditando bien con el modo GitHub.
-- **Search Console** necesita credenciales de Google: solo en el modo GitHub/Sheets.
-- **Programar auditorías** (que corra sola cada semana): todavía no está en la app; ver `docs/ROADMAP.md`.
+- El instalador no está firmado (Windows y macOS muestran una advertencia la primera vez).
+- La programación usa el planificador de tu sistema: si la compu está apagada a esa hora, esa semana no corre.
+- Calibrar el puntaje con casos reales sigue pendiente: hoy es una estimación para seguir tu evolución, no una nota de Google.
 - Si tu sistema no trae el motor de ventana, el panel se abre en tu navegador mientras la app queda abierta.
 
 ## Desde la línea de comandos (sin la app)
@@ -37,6 +53,7 @@ Para cambiar la carpeta, definí la variable de entorno `SEO_AUDITOR_HOME`. Para
 python -m seo_auditor --panel --local-dir "~/SEO Auditor"          # audita todos los sitios activos
 python -m seo_auditor --panel --local-dir "~/SEO Auditor" --site vicsolutions
 python -m seo_auditor --pdf vicsolutions --local-dir "~/SEO Auditor"
+python -m seo_auditor_app --run-scheduled --home "~/SEO Auditor"     # lo que ejecuta la tarea semanal
 ```
 
 ## Modo GitHub (el anterior)

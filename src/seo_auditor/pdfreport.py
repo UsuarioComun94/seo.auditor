@@ -18,6 +18,8 @@ from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
 from reportlab.platypus import KeepTogether, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
+from .alerts import compare as compare_changes
+
 INK, MUTED, LINE = colors.HexColor("#161a23"), colors.HexColor("#5d6678"), colors.HexColor("#e3e6ec")
 ACCENT = colors.HexColor("#2f6df6")
 SEV = [("critical", "Críticos", colors.HexColor("#d92d3f")), ("high", "Altos", colors.HexColor("#e8742a")),
@@ -149,6 +151,11 @@ def build_pdf(book: dict, out_path: str | Path, site: str = "", panel: dict | No
         ("URLs rastreadas", str(last.get("urls_rastreadas", ""))),
         ("Hallazgos", str(total)),
         ("Señales de riesgo", str(len(risk)))], styles))
+
+    ch = compare_changes(book)
+    if ch["nivel"] not in ("sin_datos",):
+        tag = {"atencion": "Para revisar", "mejor": "Mejoró", "igual": "Sin cambios", "primera": "Primera corrida"}[ch["nivel"]]
+        story += [_p(f"Qué cambió desde la corrida anterior: {tag}", h2)] + [_p("• " + m, body) for m in ch["mensajes"]]
 
     story += [_p("Evolución", h2)]
     trend = _trend(hist)

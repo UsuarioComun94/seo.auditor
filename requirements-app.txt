@@ -6,3 +6,4 @@ pyyaml>=6.0
 defusedxml>=0.7
 pyinstaller>=6
 certifi
+playwright>=1.40
