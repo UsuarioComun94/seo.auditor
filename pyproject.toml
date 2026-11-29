@@ -9,10 +9,11 @@ dependencies = [
   "defusedxml>=0.7",
   "google-api-python-client>=2.100",
   "google-auth>=2.23",
+  "reportlab>=4.0",
 ]
 
 [project.optional-dependencies]
-app = ["keyring>=24"]
+app = ["keyring>=24", "pywebview>=5"]
 
 [project.scripts]
 seo-auditor-app = "seo_auditor_app.__main__:main"
@@ -23,6 +24,9 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+seo_auditor_app = ["web/*.html"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]

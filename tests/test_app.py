@@ -157,7 +157,16 @@ def test_selftest_runs_headless(tmp_path, monkeypatch):
     from seo_auditor_app.__main__ import main
     monkeypatch.setenv("SEO_APP_SELFTEST_OUT", str(tmp_path / "out.txt"))
     monkeypatch.setenv("APPDATA", str(tmp_path))
-    code = main(["--selftest"])
+    code = main(["--github", "--selftest"])
     text = (tmp_path / "out.txt").read_text()
     assert "OK   ajustes" in text and "OK   token" in text
     assert code in (0, 1)       # sin Tk ni keyring en este entorno puede fallar esos pasos; el resto debe estar OK
+
+
+def test_default_selftest_is_the_local_app(tmp_path, monkeypatch):
+    from seo_auditor_app.__main__ import main
+    monkeypatch.setenv("SEO_APP_SELFTEST_OUT", str(tmp_path / "out.txt"))
+    monkeypatch.setenv("SEO_AUDITOR_HOME", str(tmp_path / "home"))
+    assert main(["--selftest"]) == 0
+    text = (tmp_path / "out.txt").read_text()
+    assert "OK   panel local" in text and "OK   reglas, esquema y PDF" in text

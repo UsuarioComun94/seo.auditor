@@ -1,36 +1,46 @@
 # App de escritorio: guía paso a paso
 
-## Qué hace (y qué no)
-- **Hace:** lanza una auditoría de uno o todos los sitios de tu Panel, y muestra las últimas ejecuciones (en curso, terminó bien, terminó con errores). Abre el detalle en GitHub y tu planilla Panel.
-- **No hace:** no rastrea en tu compu ni guarda claves de Google. Los resultados se leen en tus planillas, como siempre.
+## Qué hace
+Es una ventana con el panel (puntaje, evolución, problemas, velocidad, comparativa) que **rastrea en tu computadora** y guarda todo en la carpeta **`SEO Auditor`** de tu usuario. No necesita GitHub ni Google, y no guarda ninguna clave.
+
+- **+ Sitio**: agregás un sitio (propio, cliente con autorización o competencia).
+- **Auditar / Auditar todos**: rastrea ahora y compara con la corrida anterior (nuevo / recurrente / resuelto).
+- **Descargar PDF**: arma el informe del sitio y lo abre. Queda guardado en `SEO Auditor/informes/`.
+- **Comparar**: pone los sitios lado a lado.
 
 ## Instalación
 1. Descargá el archivo de tu sistema desde [Releases](https://github.com/UsuarioComun94/seo.auditor/releases): `seo-auditor-windows.zip` o `seo-auditor-macos.zip`. Descomprimilo.
-2. **Windows:** doble clic en `seo-auditor.exe`. Como no está firmado, SmartScreen avisa «Windows protegió su PC»: tocá *Más información* → *Ejecutar de todas formas*.
-3. **macOS:** la primera vez, clic derecho sobre la app → *Abrir* → *Abrir*. Si no abre, andá a Ajustes del Sistema → Privacidad y seguridad → *Abrir de todas formas*.
+2. **Windows:** doble clic en `seo-auditor.exe`. Como no está firmado, SmartScreen avisa «Windows protegió su PC»: *Más información* → *Ejecutar de todas formas*.
+3. **macOS:** la primera vez, clic derecho sobre la app → *Abrir* → *Abrir*.
 
-Las advertencias aparecen porque firmar apps cuesta dinero (certificados de Apple y Microsoft). El código es público y el instalador lo arma GitHub a la vista de todos.
+Las advertencias aparecen porque firmar apps cuesta dinero. El código es público y el instalador lo arma GitHub a la vista de todos.
 
-## Primer uso (una sola vez)
-1. En la app tocá **Cómo conseguir el token**. Se abre GitHub.
-2. Creá un *fine-grained token*: **Only select repositories** → este repositorio; en **Permissions → Repository → Actions: Read and write**. Poné una fecha de vencimiento.
-3. Copiá el token, pegalo en el campo **Token de GitHub** y tocá **Guardar**. La app prueba la conexión.
-4. Opcional: pegá el enlace de tu planilla Panel para abrirla con un botón.
+## Dónde quedan tus datos
+```
+SEO Auditor/
+  clientes.csv            los sitios (se puede abrir en Excel)
+  panel.json              comparativa entre sitios
+  sitios/<sitio>/libro.json   historial y detalle de cada sitio
+  informes/               los PDF
+  crudos/                 CSV completos de cada corrida
+```
+Para cambiar la carpeta, definí la variable de entorno `SEO_AUDITOR_HOME`. Para hacer copia de seguridad, copiá la carpeta.
 
-El token se guarda en el almacén seguro de tu sistema (Credential Manager en Windows, Llavero en macOS) o, si no está disponible, en un archivo de tu usuario que solo vos podés leer.
+## Límites de esta versión
+- **Sitios que necesitan JavaScript** (Google Sites, apps de una sola página): la app instalada no trae el navegador de renderizado, así que los resultados pueden ser parciales. Esos sitios se siguen auditando bien con el modo GitHub.
+- **Search Console** necesita credenciales de Google: solo en el modo GitHub/Sheets.
+- **Programar auditorías** (que corra sola cada semana): todavía no está en la app; ver `docs/ROADMAP.md`.
+- Si tu sistema no trae el motor de ventana, el panel se abre en tu navegador mientras la app queda abierta.
 
-## Uso diario
-1. Escribí el nombre del sitio tal como figura en la pestaña *Clientes* del Panel, o `all`.
-2. Tocá **Auditar ahora**. Tarda entre 3 y 10 minutos; la lista se actualiza sola.
-3. Leé los resultados en la planilla del sitio y en *Comparativa* / *Benchmark* del Panel.
+## Desde la línea de comandos (sin la app)
+```
+python -m seo_auditor --panel --local-dir "~/SEO Auditor"          # audita todos los sitios activos
+python -m seo_auditor --panel --local-dir "~/SEO Auditor" --site vicsolutions
+python -m seo_auditor --pdf vicsolutions --local-dir "~/SEO Auditor"
+```
 
-## Si algo falla
-| Mensaje | Qué significa |
-|---|---|
-| «El token no es válido o venció» | Creá uno nuevo y pegalo de nuevo |
-| «El token no tiene permiso» | Tiene que ser de este repositorio con *Actions: Read and write* |
-| «No encuentro el repositorio…» | Revisá el nombre (`usuario/nombre`) y que el token tenga acceso |
-| «Terminó con errores» | Puede ser un sitio del Panel con un problema (dominio que no resuelve, planilla sin permiso). Tocá *Ver detalle en GitHub* |
+## Modo GitHub (el anterior)
+`seo-auditor --github` abre la ventana vieja que lanza auditorías en GitHub Actions con un token. Sigue sirviendo para correr sin tu computadora prendida.
 
 ## Para quien arma una versión nueva
-En GitHub: Actions → *Construir la app de escritorio* → *Run workflow* (genera los archivos como artifacts). Para publicar un Release con descargas: crear una etiqueta `app-vX.Y.Z`.
+En GitHub: Actions → *Construir la app de escritorio* → *Run workflow*. Para publicar un Release con descargas, escribí la versión (ej. `app-v0.2.0`) en el campo del formulario.

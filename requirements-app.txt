@@ -1,4 +1,8 @@
 requests>=2.31
 keyring>=24
+pywebview>=5
+reportlab>=4.0
+pyyaml>=6.0
+defusedxml>=0.7
 pyinstaller>=6
 certifi

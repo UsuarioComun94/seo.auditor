@@ -51,11 +51,15 @@ def selftest() -> int:
 
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
-    if "--selftest" in argv:
-        return selftest()
-    from .gui import App
-    App().run()
-    return 0
+    if "--github" in argv:                       # la versión anterior: lanza auditorías en GitHub
+        argv = [a for a in argv if a != "--github"]
+        if "--selftest" in argv:
+            return selftest()
+        from .gui import App
+        App().run()
+        return 0
+    from .local_app import main as local_main     # por defecto: todo en tu computadora
+    return local_main(argv)
 
 
 if __name__ == "__main__":

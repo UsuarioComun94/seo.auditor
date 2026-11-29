@@ -36,17 +36,25 @@ jobs:
       - name: Prueba unitaria de la lógica de la app
         run: |
           pip install pytest
-          python -m pytest -q tests/test_app.py
+          python -m pytest -q tests/test_app.py tests/test_local_app.py
       - name: Armar la app (Windows)
         if: runner.os == 'Windows'
         run: >
           pyinstaller --noconfirm --onefile --windowed --name seo-auditor
-          --collect-submodules keyring --collect-data certifi --paths src scripts/app_entry.py
+          --collect-submodules keyring --collect-submodules webview --collect-data certifi
+          --collect-submodules seo_auditor --collect-submodules seo_auditor_app
+          --add-data "rules;rules" --add-data "schema;schema" --add-data "src/seo_auditor_app/web;seo_auditor_app/web"
+          --exclude-module googleapiclient --exclude-module google
+          --paths src scripts/app_entry.py
       - name: Armar la app (macOS)
         if: runner.os == 'macOS'
         run: >
           pyinstaller --noconfirm --onedir --windowed --name seo-auditor
-          --collect-submodules keyring --collect-data certifi --paths src scripts/app_entry.py
+          --collect-submodules keyring --collect-submodules webview --collect-data certifi
+          --collect-submodules seo_auditor --collect-submodules seo_auditor_app
+          --add-data "rules:rules" --add-data "schema:schema" --add-data "src/seo_auditor_app/web:seo_auditor_app/web"
+          --exclude-module googleapiclient --exclude-module google
+          --paths src scripts/app_entry.py
       - name: Prueba de humo del instalador (Windows)
         if: runner.os == 'Windows'
         shell: pwsh

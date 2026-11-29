@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -25,6 +26,8 @@ def default_rules_path() -> Path:
     override = os.environ.get("SEO_AUDITOR_RULES")
     if override:
         return Path(override)
+    if getattr(sys, "frozen", False):   # app instalada (PyInstaller): los datos van junto al ejecutable
+        return Path(getattr(sys, "_MEIPASS", Path(sys.executable).parent)) / "rules" / "rules.yaml"
     return Path(__file__).resolve().parents[2] / "rules" / "rules.yaml"
 
 

@@ -1,0 +1,81 @@
+"""App local: servidor en 127.0.0.1, token, agregar sitio, auditar y PDF."""
+
+import json
+import time
+import urllib.error
+import urllib.request
+
+import pytest
+
+from seo_auditor import __main__ as cli
+from seo_auditor_app.local_app import start_server
+
+
+def call(srv, token, path, body=None, host=None, tok=True):
+    port = srv.server_address[1]
+    headers = {"Host": host or f"127.0.0.1:{port}"}
+    if tok:
+        headers["X-Token"] = token
+    data = json.dumps(body).encode() if body is not None else None
+    if data:
+        headers["Content-Type"] = "application/json"
+    req = urllib.request.Request(f"http://127.0.0.1:{port}{path}", data=data, headers=headers)
+    try:
+        with urllib.request.urlopen(req, timeout=20) as r:
+            return r.status, r.read()
+    except urllib.error.HTTPError as e:
+        return e.code, e.read()
+
+
+@pytest.fixture
+def app(tmp_path):
+    srv, token, ws = start_server(tmp_path / "SEO")
+    yield srv, token, ws
+    srv.shutdown()
+
+
+def test_security_token_and_host(app):
+    srv, token, _ = app
+    code, body = call(srv, token, "/", tok=False)
+    assert code == 200 and token.encode() in body
+    assert call(srv, token, "/api/state", tok=False)[0] == 403                    # sin token
+    assert call(srv, "otro", "/api/state")[0] == 403                              # token equivocado
+    assert call(srv, token, "/api/state", host="evil.example")[0] == 403          # DNS rebinding
+    assert call(srv, token, "/", host="evil.example", tok=False)[0] == 403
+
+
+def test_add_site_validates_and_unknown_sites_404(app):
+    srv, token, _ = app
+    assert call(srv, token, "/api/site", {"nombre": "A", "dominio": "no-es-url", "modo": "own"})[0] == 400
+    assert call(srv, token, "/api/site", {"nombre": "A", "dominio": "https://a.example/", "modo": "root"})[0] == 400
+    assert call(srv, token, "/api/site", {"nombre": "C", "dominio": "https://c.example/", "modo": "client"})[0] == 400   # sin autorización
+    assert call(srv, token, "/api/site", {"nombre": "A", "dominio": "https://a.example/", "modo": "own"})[0] == 200
+    state = json.loads(call(srv, token, "/api/state")[1])
+    assert [c["nombre"] for c in state["clientes"]] == ["A"]
+    for bad in ("../../etc", "Nadie"):
+        assert call(srv, token, "/api/site?name=" + bad)[0] == 404
+        assert call(srv, token, "/api/pdf", {"name": bad})[0] == 404
+        assert call(srv, token, "/api/audit", {"site": bad})[0] == 404
+
+
+def test_audit_then_pdf_end_to_end(app, monkeypatch, fixture_server):
+    srv, token, ws = app
+    monkeypatch.setattr(cli, "is_public_host", lambda h: True)
+    base = fixture_server.origin + "/seo.auditor/"
+    assert call(srv, token, "/api/site", {"nombre": "Uno", "dominio": base, "modo": "own", "max_urls": "30"})[0] == 200
+    assert call(srv, token, "/api/pdf", {"name": "Uno", "open": False})[0] == 400      # todavía sin auditar
+    assert call(srv, token, "/api/audit", {"site": "Uno"})[0] == 200
+    for _ in range(120):
+        st = json.loads(call(srv, token, "/api/status")[1])
+        if not st["running"]:
+            break
+        time.sleep(0.5)
+    assert st["running"] is False and st["code"] == 0, st["log"]
+    wb = json.loads(call(srv, token, "/api/site?name=Uno")[1])["wb"]
+    assert wb["Resumen"]["rows"][0]["urls_rastreadas"] and wb["Issues"]["total"] > 0
+    state = json.loads(call(srv, token, "/api/state")[1])
+    assert state["comparativa"][0]["nombre"] == "Uno"
+    code, body = call(srv, token, "/api/pdf", {"name": "Uno", "open": False})
+    assert code == 200
+    pdf = json.loads(body)["path"]
+    assert open(pdf, "rb").read(5) == b"%PDF-"

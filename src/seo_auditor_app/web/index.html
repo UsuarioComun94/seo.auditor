@@ -1,0 +1,542 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="token" content="__TOKEN__"><title>Panel SEO</title>
+<style>
+:root{
+  --bg:#f5f6f8;--surface:#fff;--surface2:#f0f2f5;--line:#e3e6ec;--text:#161a23;--muted:#5d6678;
+  --accent:#2f6df6;--accent-soft:#e6eeff;
+  --crit:#d92d3f;--high:#e8742a;--med:#c99a06;--low:#5a86c9;
+  --good:#1f9d63;--warn:#d9971a;--bad:#d92d3f;
+  --shadow:0 1px 2px rgba(20,28,45,.06),0 6px 20px rgba(20,28,45,.06);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0f131a;--surface:#171c26;--surface2:#1e2431;--line:#2a3243;--text:#e8ecf4;--muted:#98a3b8;
+  --accent:#6b9bff;--accent-soft:#1b2744;
+  --crit:#ff6b79;--high:#ff9a57;--med:#e3b72e;--low:#7fa6e6;
+  --good:#3fcf8e;--warn:#f0b64a;--bad:#ff6b79;
+  --shadow:0 1px 2px rgba(0,0,0,.4),0 6px 20px rgba(0,0,0,.35);}}
+:root[data-theme="dark"]{
+  --bg:#0f131a;--surface:#171c26;--surface2:#1e2431;--line:#2a3243;--text:#e8ecf4;--muted:#98a3b8;
+  --accent:#6b9bff;--accent-soft:#1b2744;
+  --crit:#ff6b79;--high:#ff9a57;--med:#e3b72e;--low:#7fa6e6;
+  --good:#3fcf8e;--warn:#f0b64a;--bad:#ff6b79;
+  --shadow:0 1px 2px rgba(0,0,0,.4),0 6px 20px rgba(0,0,0,.35);}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--text);padding:18px}
+dialog::backdrop{background:rgba(0,0,0,.4)}
+button:disabled{opacity:.5;cursor:wait}
+.wrap{max-width:1180px;margin:0 auto;padding:20px max(16px,env(safe-area-inset-right)) 60px max(16px,env(safe-area-inset-left))}
+header.top{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:16px}
+h1{font-size:22px;margin:0;letter-spacing:-.01em}
+h2{font-size:15px;margin:0 0 2px}
+.sub{color:var(--muted);font-size:13px}
+.status{display:flex;gap:8px;align-items:center;font-size:12.5px;color:var(--muted)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--warn)}
+.dot.live{background:var(--good);animation:pulse 2s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--good) 55%,transparent)}70%{box-shadow:0 0 0 7px transparent}100%{box-shadow:0 0 0 0 transparent}}
+button{font:inherit;cursor:pointer}
+.btn{border:1px solid var(--line);background:var(--surface);color:var(--text);padding:6px 12px;border-radius:8px;transition:transform .15s,border-color .15s,background .15s}
+.btn:hover{border-color:var(--accent);transform:translateY(-1px)}
+.btn:focus-visible,.pill:focus-visible,.chip:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.banner{background:var(--accent-soft);border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin-bottom:16px;font-size:13.5px}
+.pills{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:18px;padding:4px;background:var(--surface2);border-radius:12px;width:fit-content;max-width:100%}
+.pill{border:0;background:transparent;color:var(--muted);padding:7px 14px;border-radius:9px;transition:all .2s}
+.pill:hover{color:var(--text)}
+.pill[aria-pressed="true"]{background:var(--surface);color:var(--text);box-shadow:var(--shadow);font-weight:600}
+.grid{display:grid;gap:14px}
+.kpis{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.two{grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;box-shadow:var(--shadow);opacity:0;transform:translateY(10px);animation:rise .5s ease forwards;transition:transform .2s,border-color .2s}
+.card:hover{border-color:color-mix(in srgb,var(--accent) 40%,var(--line))}
+@keyframes rise{to{opacity:1;transform:none}}
+.kpi .label{font-size:12.5px;color:var(--muted)}
+.kpi .val{font-size:30px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1.2;margin-top:2px}
+.kpi .note{font-size:12px;margin-top:2px;color:var(--muted);min-height:18px}
+.kpi .bar{height:4px;border-radius:4px;margin-top:8px;background:var(--surface2);overflow:hidden}
+.kpi .bar i{display:block;height:100%;width:0;border-radius:4px;transition:width 1s cubic-bezier(.2,.8,.2,1)}
+.up{color:var(--good)}.down{color:var(--bad)}
+.section{margin-top:18px}
+.chart{width:100%;height:auto;display:block;overflow:visible}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;margin-top:10px}
+.legend span{display:inline-flex;gap:6px;align-items:center}
+.legend i{width:10px;height:10px;border-radius:3px;display:inline-block}
+.donutwrap{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+.tablewrap{overflow-x:auto;margin:10px -4px 0;padding:0 4px}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th{font-weight:600;text-align:left;color:var(--muted);font-size:12px;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+tbody tr{transition:background .12s}
+tbody tr:hover{background:var(--surface2)}
+td.url{max-width:340px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.tag{display:inline-block;padding:1px 8px;border-radius:99px;font-size:11.5px;font-weight:600;border:1px solid currentColor;white-space:nowrap}
+.tag.critical{color:var(--crit)}.tag.high{color:var(--high)}.tag.medium{color:var(--med)}.tag.low{color:var(--low)}
+.tag.nuevo{color:var(--accent)}.tag.recurrente{color:var(--muted)}.tag.resuelto{color:var(--good)}
+.tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.chip{border:1px solid var(--line);background:var(--surface);color:var(--muted);padding:4px 11px;border-radius:99px;font-size:12.5px;transition:all .15s}
+.chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+input[type=search],select{font:inherit;font-size:13px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--text);min-width:0}
+.vital{margin:14px 0}
+.vital .head{display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px;gap:8px}
+.vital .track{position:relative;height:10px;border-radius:6px;display:flex;overflow:visible}
+.vital .track b{display:block;height:100%}
+.vital .track b:first-child{border-radius:6px 0 0 6px;background:var(--good)}
+.vital .track b:nth-child(2){background:var(--warn)}
+.vital .track b:nth-child(3){border-radius:0 6px 6px 0;background:var(--bad)}
+.vital .mark{position:absolute;top:-5px;width:4px;height:20px;border-radius:3px;background:var(--text);left:0;transition:left 1.1s cubic-bezier(.2,.8,.2,1);box-shadow:0 0 0 2px var(--surface)}
+.vital .scale{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:5px}
+.minibar{display:inline-block;height:6px;border-radius:4px;background:var(--accent);vertical-align:middle;margin-right:6px;min-width:2px}
+.empty{color:var(--muted);font-size:13.5px;padding:14px 0}
+.skeleton{height:92px;border-radius:14px;background:linear-gradient(90deg,var(--surface2),var(--surface),var(--surface2));background-size:200% 100%;animation:shimmer 1.2s infinite}
+@keyframes shimmer{to{background-position:-200% 0}}
+#tip{position:fixed;pointer-events:none;z-index:9;background:var(--text);color:var(--bg);padding:5px 9px;border-radius:7px;font-size:12px;opacity:0;transition:opacity .12s;max-width:260px}
+.draw{stroke-dasharray:var(--len);stroke-dashoffset:var(--len);animation:draw 1.2s .2s ease forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+.fadein{opacity:0;animation:rise .6s .9s ease forwards}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;animation-delay:0s!important;transition-duration:.01ms!important}}
+</style></head><body>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>Panel SEO</h1>
+      <div class="sub">Lo que dejó la última auditoría de cada sitio. 100 puntos = sin problemas detectados.</div>
+    </div>
+    <div class="status"><span class="dot" id="dot"></span><span id="statusTxt">Cargando…</span>
+      <button class="btn" id="addSite" type="button">+ Sitio</button>
+      <button class="btn" id="audit" type="button">Auditar</button>
+      <button class="btn" id="auditAll" type="button">Auditar todos</button>
+      <button class="btn" id="pdf" type="button">Descargar PDF</button>
+      <button class="btn" id="refresh" type="button">Actualizar</button></div>
+  </header>
+  <div id="banner"></div>
+  <pre id="runlog" class="banner" hidden style="white-space:pre-wrap;font:12.5px/1.5 ui-monospace,Menlo,Consolas,monospace;margin-top:0"></pre>
+  <dialog id="siteDlg"><form id="siteForm" method="dialog" style="display:grid;gap:10px;min-width:min(86vw,360px)">
+    <h2>Agregar o editar un sitio</h2>
+    <label>Nombre corto<br><input name="nombre" required maxlength="60" style="width:100%"></label>
+    <label>Dirección (https://…)<br><input name="dominio" required type="url" style="width:100%"></label>
+    <label>Tipo<br><select name="modo"><option value="own">Propio</option><option value="client">Cliente (con autorización)</option><option value="competitor">Competencia</option></select></label>
+    <label><input type="checkbox" name="autorizado"> Tengo autorización del dueño (clientes)</label>
+    <label><input type="checkbox" name="render_js"> El sitio necesita JavaScript (Google Sites, apps)</label>
+    <label>Máximo de páginas<br><input name="max_urls" type="number" min="1" max="10000" placeholder="1000"></label>
+    <div id="siteErr" class="down" role="alert"></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" id="cancelSite" type="button">Cancelar</button><button class="btn" type="submit">Guardar</button></div>
+  </form></dialog>
+  <div class="pills" id="pills" role="group" aria-label="Sitios"></div>
+  <main id="main"><div class="grid kpis"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div></main>
+</div>
+<div id="tip" role="tooltip"></div>
+
+<script>
+"use strict";
+const SEV=[["critical","Críticos","crit"],["high","Altos","high"],["medium","Medios","med"],["low","Bajos","low"]];
+
+const SNAP={at:Date.now(),clientes:[],comparativa:[],benchmark:[],sites:{}};
+
+/* ---------- Lectura de las planillas (sin uso en la app local) ---------- */
+const unesc=s=>s.replace(/\\(.)/g,"$1");
+function splitRow(line){
+  const cells=[];let cur="";
+  for(let i=0;i<line.length;i++){const c=line[i];
+    if(c==="\\"&&i+1<line.length){cur+=c+line[i+1];i++;}
+    else if(c==="|"){cells.push(cur);cur="";} else cur+=c;}
+  cells.push(cur);
+  return cells.slice(1,-1).map(x=>unesc(x.trim()));
+}
+function parseWorkbook(text){
+  const out={};
+  const parts=String(text).split(/^### Sheet Name: /m).slice(1);
+  for(const part of parts){
+    const name=part.split("\n")[0].trim();
+    const rng=/### Table Range: [A-Z]+(\d+):[A-Z]+(\d+)/.exec(part);
+    const total=rng?Math.max(0,Number(rng[2])-Number(rng[1])):0;
+    const a=part.indexOf("### Table Sample Data:"),b=part.indexOf("### Table Columns:");
+    if(a<0)continue;
+    const lines=part.slice(a,b<0?undefined:b).split("\n").filter(l=>l.startsWith("|"));
+    const body=lines.filter(l=>!/^\|[\s:\-|]+\|$/.test(l)).map(splitRow);
+    while(body.length&&body[0].every(x=>x===""))body.shift();
+    if(!body.length){out[name]={rows:[],total:0};continue;}
+    const head=body[0];
+    const rows=body.slice(1).map(r=>{const o={};head.forEach((h,i)=>o[h]=r[i]??"");return o;});
+    out[name]={rows,total:Math.max(total,rows.length)};
+  }
+  return out;
+}
+function payloadText(res){
+  let p=res&&res.payload;
+  if(typeof p==="string"){try{const j=JSON.parse(p);if(j&&j.fileContent)return j.fileContent;}catch(e){} return p;}
+  if(p&&typeof p.fileContent==="string")return p.fileContent;
+  const t=(res&&res.content||[]).find(c=>c.type==="text");
+  if(t){try{const j=JSON.parse(t.text);if(j.fileContent)return j.fileContent;}catch(e){} return t.text;}
+  return "";
+}
+
+/* ---------- Utilidades ---------- */
+const $=s=>document.querySelector(s);
+function el(tag,attrs,...kids){
+  const e=document.createElement(tag);
+  for(const k in(attrs||{})){const v=attrs[k];
+    if(k==="class")e.className=v;else if(k==="text")e.textContent=v;
+    else if(k.startsWith("on"))e.addEventListener(k.slice(2),v);
+    else if(v!==false&&v!=null)e.setAttribute(k,v);}
+  kids.flat().forEach(c=>{if(c==null||c===false)return;e.append(c.nodeType?c:document.createTextNode(String(c)));});
+  return e;
+}
+const NS="http://www.w3.org/2000/svg";
+function sv(tag,attrs,...kids){const e=document.createElementNS(NS,tag);
+  for(const k in(attrs||{}))e.setAttribute(k,attrs[k]);
+  kids.flat().forEach(c=>c&&e.append(c));return e;}
+const num=v=>{const n=parseFloat(String(v).replace(",","."));return Number.isFinite(n)?n:null;};
+const fmt=(n,d=0)=>n==null?"—":n.toLocaleString("es-AR",{maximumFractionDigits:d,minimumFractionDigits:d});
+const fdate=s=>{const d=new Date(s);return isNaN(d)?s:d.toLocaleString("es-AR",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"});};
+const tip=$("#tip");
+function tipOn(node,text){
+  node.addEventListener("mousemove",e=>{tip.textContent=text;tip.style.opacity=1;
+    tip.style.left=Math.min(e.clientX+12,innerWidth-270)+"px";tip.style.top=(e.clientY+14)+"px";});
+  node.addEventListener("mouseleave",()=>tip.style.opacity=0);
+}
+function countTo(node,target,dec=0){
+  if(target==null){node.textContent="—";return;}
+  if(matchMedia("(prefers-reduced-motion:reduce)").matches){node.textContent=fmt(target,dec);return;}
+  const t0=performance.now(),D=800;
+  (function f(t){const p=Math.min(1,(t-t0)/D),e=1-Math.pow(1-p,3);
+    node.textContent=fmt(target*e,dec);if(p<1)requestAnimationFrame(f);else node.textContent=fmt(target,dec);})(t0);
+}
+let delay=0;const card=(cls,...k)=>{const c=el("div",{class:"card "+(cls||"")},...k);c.style.animationDelay=(delay++*60)+"ms";return c;};
+
+/* ---------- Estado ---------- */
+const S={source:"snapshot",at:null,panel:null,sites:{},current:null,sev:"all",estado:"all",q:"",cq:"",error:null};
+const tstate=()=>S.panel||SNAP;
+
+/* ---------- Carga (servidor local) ---------- */
+const TOKEN=document.querySelector('meta[name=token]').content;
+async function api(path,body){
+  const r=await fetch(path,{method:body?"POST":"GET",headers:{"X-Token":TOKEN,"Content-Type":"application/json"},body:body?JSON.stringify(body):undefined});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(j.error||("Error "+r.status));
+  return j;
+}
+async function loadLive(){
+  try{
+    const st=await api("/api/state");
+    S.panel={at:Date.now(),clientes:st.clientes,comparativa:st.comparativa,benchmark:st.benchmark,sites:{}};
+    S.source="live";S.at=Date.now();S.error=null;S.root=st.root;S.sites={};
+    const names=(st.clientes.length?st.clientes:st.comparativa).map(r=>r.nombre);
+    if(!S.current||(S.current!=="__cmp"&&!names.includes(S.current)))S.current=names[0];
+    if(st.run&&st.run.running)watchRun();
+  }catch(e){S.error="No se pudo leer el panel local: "+e.message;}
+  render();
+  if(S.source==="live")loadSite(S.current,true);
+}
+async function loadSite(name,refresh){
+  if(!name||name==="__cmp")return;
+  if(S.sites[name]&&!refresh)return;
+  try{const j=await api("/api/site?name="+encodeURIComponent(name));S.sites[name]={wb:j.wb};}
+  catch(e){S.sites[name]={err:e.message};}
+  if(S.current===name)renderSite();
+}
+let polling=false;
+async function watchRun(){
+  if(polling)return;polling=true;
+  const box=$("#runlog");box.hidden=false;
+  for(;;){
+    let st;try{st=await api("/api/status");}catch(e){break;}
+    box.textContent=(st.running?"Auditando "+(st.site==="all"?"todos los sitios":st.site)+"…\n":"")+st.log.split("\n").filter(l=>l.trim()).slice(-14).join("\n");
+    if(!st.running){
+      box.textContent=(st.code===0?"Listo.\n":"Terminó con avisos o errores (código "+st.code+").\n")+box.textContent;
+      polling=false;$("#audit").disabled=false;await loadLive();return;
+    }
+    await new Promise(r=>setTimeout(r,1500));
+  }
+  polling=false;
+}
+async function startAudit(site){
+  $("#audit").disabled=true;
+  try{await api("/api/audit",{site});watchRun();}
+  catch(e){$("#audit").disabled=false;const b=$("#runlog");b.hidden=false;b.textContent=e.message;}
+}
+async function makePdf(){
+  const name=S.current;if(!name||name==="__cmp")return;
+  const b=$("#runlog");b.hidden=false;b.textContent="Armando el PDF…";
+  try{const j=await api("/api/pdf",{name});b.textContent="PDF guardado en: "+j.path;}
+  catch(e){b.textContent=e.message;}
+}
+
+/* ---------- Dibujo ---------- */
+function render(){
+  const T=tstate();
+  $("#dot").className="dot"+(S.source==="live"?" live":"");
+  $("#statusTxt").textContent=S.source==="live"?"Datos de tu computadora · "+fdate(S.at):"Sin conexión con la app";
+  const b=$("#banner");b.replaceChildren();
+  if(S.source!=="live")b.append(el("div",{class:"banner"},S.error||"Sin conexión con la app."));
+  const names=(T.clientes&&T.clientes.length?T.clientes:T.comparativa).map(r=>r.nombre);
+  if(!S.current||!names.includes(S.current))S.current=names[0];
+  const p=$("#pills");p.replaceChildren();
+  names.forEach(n=>p.append(el("button",{class:"pill",type:"button","aria-pressed":String(n===S.current),text:n,onclick:()=>{S.current=n;S.sev="all";S.estado="all";S.q="";S.cq="";render();loadSite(n);}})));
+  if(names.length>1)p.append(el("button",{class:"pill",type:"button","aria-pressed":String(S.current==="__cmp"),text:"Comparar",onclick:()=>{S.current="__cmp";render();}}));
+  renderSite();
+}
+function siteData(name){
+  const s=S.sites[name];return s&&s.wb?s.wb:null;
+}
+function renderSite(){
+  const T=tstate(),m=$("#main");m.replaceChildren();delay=0;
+  if(S.current==="__cmp"){renderCompare(m,T);return;}
+  const row=T.comparativa.find(r=>r.nombre===S.current);
+  if(!row){
+    m.append(card("",el("h2",{text:S.current?"Todavía no se auditó "+S.current:"Todavía no hay sitios"}),
+      el("div",{class:"empty",text:S.current?"Tocá «Auditar» para rastrearlo por primera vez.":"Agregá tu primer sitio con «+ Sitio»."})));return;}
+  const wb=siteData(S.current),st=S.sites[S.current];
+  const hist=wb&&wb.Historico?wb.Historico.rows:[];
+  const prev=hist.length>1?hist[hist.length-2]:null;
+
+  // KPIs
+  const score=num(row.puntaje),comp=num(row.puntaje_comparable);
+  const dScore=prev&&score!=null&&num(prev.puntaje)!=null?score-num(prev.puntaje):null;
+  const k=el("div",{class:"grid kpis"});
+  const kpi=(label,val,dec,note,color,pct)=>{
+    const v=el("div",{class:"val"});setTimeout(()=>countTo(v,val,dec),150);
+    const bar=el("div",{class:"bar"},el("i",{style:"background:"+color}));
+    setTimeout(()=>{const i=bar.firstChild;if(i)i.style.width=Math.max(2,Math.min(100,pct??0))+"%";},200);
+    return card("kpi",el("div",{class:"label",text:label}),v,note,bar);
+  };
+  const dn=dScore==null?el("div",{class:"note",text:"Primera corrida"}):el("div",{class:"note "+(dScore>0?"up":dScore<0?"down":"")},(dScore>0?"▲ +":dScore<0?"▼ ":"= ")+fmt(dScore,1)+" vs corrida anterior");
+  k.append(kpi("Puntaje (100 = ideal)",score,1,dn,"var(--accent)",score),
+    kpi("Puntaje comparable",comp,1,el("div",{class:"note",text:"Para comparar entre sitios"}),"var(--accent)",comp),
+    kpi("URLs rastreadas",num(row.urls_rastreadas),0,el("div",{class:"note",text:(row.plataforma||"Plataforma s/d")+" · "+fdate(row.ultima_corrida_utc)}),"var(--low)",100));
+  const tot=SEV.reduce((a,s)=>a+(num(row[{critical:"criticos",high:"altos",medium:"medios",low:"bajos"}[s[0]]])||0),0);
+  SEV.forEach(s=>{const key={critical:"criticos",high:"altos",medium:"medios",low:"bajos"}[s[0]];const v=num(row[key]);
+    k.append(kpi(s[1],v,0,el("div",{class:"note",text:tot?fmt((v||0)/tot*100,0)+"% del total":" "}),"var(--"+s[2]+")",tot?(v||0)/tot*100:0));});
+  m.append(k);
+
+  // tendencia + donut
+  const g=el("div",{class:"grid two section"});
+  g.append(trendCard(hist,st));
+  g.append(donutCard(row,tot));
+  m.append(g);
+
+  // vitales
+  const bm=T.benchmark.find(r=>r.nombre===S.current);
+  m.append(vitalsCard(bm,wb));
+
+  // issues
+  m.append(issuesCard(wb,st,row));
+  // rendimiento por URL
+  m.append(perfTable(wb));
+  // riesgo y GSC
+  const g2=el("div",{class:"grid two section"});
+  g2.append(riskCard(wb),gscCard(wb));
+  m.append(g2);
+  // crawl
+  m.append(crawlCard(wb,st));
+}
+
+function trendCard(hist,st){
+  const c=card("",el("h2",{text:"Evolución del puntaje"}),el("div",{class:"sub",text:"Cada punto es una corrida. Subir es mejorar."}));
+  const pts=hist.map(h=>({v:num(h.puntaje),d:h.fecha_utc})).filter(p=>p.v!=null);
+  if(pts.length<2){c.append(el("div",{class:"empty",text:pts.length?"Hay una sola corrida; con la segunda aparece la línea.":(st&&st.err)||"Sin historial todavía."}));return c;}
+  const W=560,H=210,pl=34,pr=10,pt=14,pb=26;
+  const vs=pts.map(p=>p.v);let lo=Math.max(0,Math.floor(Math.min(...vs)-5)),hi=Math.min(100,Math.ceil(Math.max(...vs)+5));if(hi-lo<10)hi=lo+10;
+  const X=i=>pl+i*(W-pl-pr)/(pts.length-1),Y=v=>pt+(hi-v)*(H-pt-pb)/(hi-lo);
+  const s=sv("svg",{class:"chart",viewBox:`0 0 ${W} ${H}`,role:"img","aria-label":"Evolución del puntaje por corrida"});
+  for(let i=0;i<=3;i++){const v=lo+(hi-lo)*i/3,y=Y(v);
+    s.append(sv("line",{x1:pl,x2:W-pr,y1:y,y2:y,stroke:"var(--line)"}));
+    const t=sv("text",{x:pl-6,y:y+4,"text-anchor":"end","font-size":11,fill:"var(--muted)"});t.textContent=fmt(v,0);s.append(t);}
+  const path=pts.map((p,i)=>(i?"L":"M")+X(i).toFixed(1)+" "+Y(p.v).toFixed(1)).join(" ");
+  const defs=sv("defs",{},sv("linearGradient",{id:"gr",x1:0,x2:0,y1:0,y2:1},sv("stop",{offset:"0%","stop-color":"var(--accent)","stop-opacity":.28}),sv("stop",{offset:"100%","stop-color":"var(--accent)","stop-opacity":0})));
+  s.append(defs,sv("path",{d:path+` L${X(pts.length-1)} ${H-pb} L${X(0)} ${H-pb} Z`,fill:"url(#gr)",class:"fadein"}));
+  const line=sv("path",{d:path,fill:"none",stroke:"var(--accent)","stroke-width":2.5,"stroke-linejoin":"round","stroke-linecap":"round",class:"draw"});
+  s.append(line);
+  pts.forEach((p,i)=>{const dot=sv("circle",{cx:X(i),cy:Y(p.v),r:4,fill:"var(--surface)",stroke:"var(--accent)","stroke-width":2,class:"fadein",tabindex:0});
+    const label=fmt(p.v,1)+" puntos · "+fdate(p.d);tipOn(dot,label);dot.setAttribute("aria-label",label);s.append(dot);});
+  const t1=sv("text",{x:pl,y:H-6,"font-size":11,fill:"var(--muted)"});t1.textContent=fdate(pts[0].d);
+  const t2=sv("text",{x:W-pr,y:H-6,"text-anchor":"end","font-size":11,fill:"var(--muted)"});t2.textContent=fdate(pts[pts.length-1].d);
+  s.append(t1,t2);
+  c.append(s);
+  requestAnimationFrame(()=>{try{line.style.setProperty("--len",Math.ceil(line.getTotalLength())+"");}catch(e){}});
+  try{line.style.setProperty("--len",Math.ceil(line.getTotalLength())+"");}catch(e){line.style.setProperty("--len","1200");}
+  return c;
+}
+function donutCard(row,tot){
+  const c=card("",el("h2",{text:"Problemas por gravedad"}),el("div",{class:"sub",text:"Total de hallazgos en la última corrida."}));
+  const keys={critical:"criticos",high:"altos",medium:"medios",low:"bajos"};
+  const R=52,C=2*Math.PI*R,s=sv("svg",{viewBox:"0 0 140 140",width:150,height:150,role:"img","aria-label":"Distribución por gravedad"});
+  s.append(sv("circle",{cx:70,cy:70,r:R,fill:"none",stroke:"var(--surface2)","stroke-width":16}));
+  let off=0;
+  SEV.forEach(sv_=>{const v=num(row[keys[sv_[0]]])||0;if(!tot||!v)return;
+    const len=v/tot*C,seg=sv("circle",{cx:70,cy:70,r:R,fill:"none",stroke:"var(--"+sv_[2]+")","stroke-width":16,
+      "stroke-dasharray":`0 ${C}`,"stroke-dashoffset":-off,transform:"rotate(-90 70 70)"});
+    tipOn(seg,sv_[1]+": "+v);s.append(seg);
+    setTimeout(()=>{seg.style.transition="stroke-dasharray 1s cubic-bezier(.2,.8,.2,1)";seg.setAttribute("stroke-dasharray",`${Math.max(0,len-2)} ${C}`);},200);
+    off+=len;});
+  const t=sv("text",{x:70,y:68,"text-anchor":"middle","font-size":24,"font-weight":700,fill:"var(--text)"});t.textContent=fmt(tot);
+  const t2=sv("text",{x:70,y:86,"text-anchor":"middle","font-size":11,fill:"var(--muted)"});t2.textContent="hallazgos";
+  s.append(t,t2);
+  const lg=el("div",{class:"legend",style:"flex-direction:column;margin:0"});
+  SEV.forEach(x=>lg.append(el("span",{},el("i",{style:"background:var(--"+x[2]+")"}),x[1]+": ",el("b",{text:fmt(num(row[keys[x[0]]])||0)}))));
+  c.append(el("div",{class:"donutwrap"},s,lg));
+  return c;
+}
+
+const VITALS=[
+  {k:"lcp_ms_lab",f:"lcp_ms_campo",label:"LCP · qué tan rápido aparece lo principal",g:2500,p:4000,max:6000,u:v=>fmt(v/1000,1)+" s"},
+  {k:"tbt_ms_lab",f:null,label:"TBT · cuánto se traba al cargar",g:200,p:600,max:900,u:v=>fmt(v,0)+" ms"},
+  {k:"cls_lab",f:"cls_campo",label:"CLS · cuánto se mueve el contenido",g:.1,p:.25,max:.4,u:v=>fmt(v,3)},
+  {k:"ttfb_ms_lab",f:null,label:"TTFB · respuesta del servidor",g:800,p:1800,max:2500,u:v=>fmt(v,0)+" ms"},
+  {k:null,f:"inp_ms_campo",label:"INP · rapidez al tocar (datos reales de usuarios)",g:200,p:500,max:800,u:v=>fmt(v,0)+" ms"}
+];
+function vitalsCard(bm,wb){
+  const c=card("section",el("h2",{text:"Velocidad (Core Web Vitals)"}),el("div",{class:"sub",text:"Verde = bueno, amarillo = mejorable, rojo = malo. La marca negra es tu valor (laboratorio, móvil)."}));
+  c.style.marginTop="18px";
+  if(!bm){c.append(el("div",{class:"empty",text:"Sin mediciones de velocidad para este sitio."}));return c;}
+  const sc=num(bm.perf_puntaje_movil);
+  if(sc!=null)c.append(el("div",{class:"sub",style:"margin-top:6px"},"Puntaje de rendimiento móvil: ",el("b",{text:fmt(sc)+" / 100"})));
+  let any=false;
+  const grid=el("div",{class:"grid two"});
+  VITALS.forEach(v=>{
+    const val=num(v.k?bm[v.k]:null),field=num(v.f?bm[v.f]:null);
+    const use=val!=null?val:field;if(use==null)return;any=true;
+    const mark=el("div",{class:"mark"});
+    const pct=Math.min(100,use/v.max*100);
+    setTimeout(()=>mark.style.left="calc("+pct+"% - 2px)",250);
+    const state=use<=v.g?"bueno":use<=v.p?"mejorable":"malo";
+    const col=use<=v.g?"var(--good)":use<=v.p?"var(--warn)":"var(--bad)";
+    const gw=v.g/v.max*100,pw=(v.p-v.g)/v.max*100;
+    const tr=el("div",{class:"track"},el("b",{style:`width:${gw}%`}),el("b",{style:`width:${pw}%`}),el("b",{style:`flex:1`}),mark);
+    tipOn(tr,v.label+": "+v.u(use)+" ("+state+")");
+    grid.append(el("div",{class:"vital"},
+      el("div",{class:"head"},el("span",{text:v.label}),el("b",{style:"color:"+col,text:v.u(use)+" · "+state})),
+      tr,
+      el("div",{class:"scale"},el("span",{text:"0"}),el("span",{text:"bueno ≤ "+v.u(v.g)}),el("span",{text:"malo > "+v.u(v.p)})),
+      (val!=null&&field!=null)?el("div",{class:"sub",text:"Datos reales de usuarios: "+v.u(field)}):null));
+  });
+  if(!any)c.append(el("div",{class:"empty",text:"La última corrida no trajo mediciones de velocidad."}));
+  else c.append(grid);
+  return c;
+}
+
+function issuesCard(wb,st,row){
+  const c=card("section",el("h2",{text:"Problemas detectados"}));
+  c.style.marginTop="18px";
+  const I=wb&&wb.Issues;
+  if(!I){c.append(el("div",{class:"empty",text:(st&&st.err)||"Cargando el detalle de este sitio…"}));return c;}
+  c.append(el("div",{class:"sub",text:I.rows.length<I.total?`Se muestran ${I.rows.length} de ${I.total}.`:`${I.total} hallazgos.`}));
+  const body=el("tbody");
+  const tools=el("div",{class:"tools"});
+  const chips=[["all","Todos"],...SEV.map(s=>[s[0],s[1]])];
+  const chipEls=chips.map(([k,l])=>el("button",{class:"chip",type:"button","aria-pressed":String(S.sev===k),text:l,onclick:()=>{S.sev=k;chipEls.forEach((e,i)=>e.setAttribute("aria-pressed",String(chips[i][0]===k)));draw();}}));
+  const sel=el("select",{"aria-label":"Estado",onchange:e=>{S.estado=e.target.value;draw();}},
+    ...[["all","Todos los estados"],["nuevo","Nuevos"],["recurrente","Recurrentes"],["resuelto","Resueltos"]].map(([v,l])=>el("option",{value:v,text:l,selected:S.estado===v})));
+  const q=el("input",{type:"search",placeholder:"Buscar URL o regla",value:S.q,"aria-label":"Buscar",oninput:e=>{S.q=e.target.value;draw();}});
+  tools.append(...chipEls,sel,q);
+  const count=el("div",{class:"sub",style:"margin-top:8px"});
+  const tbl=el("table",{},el("thead",{},el("tr",{},...["Gravedad","Regla","URL","Detalle","Estado"].map(h=>el("th",{text:h})))),body);
+  function draw(){
+    body.replaceChildren();
+    const t=S.q.toLowerCase();
+    const rows=I.rows.filter(r=>(S.sev==="all"||r.severidad===S.sev)&&(S.estado==="all"||r.estado===S.estado)&&(!t||(r.url+" "+r.regla_id+" "+r.detalle).toLowerCase().includes(t)));
+    rows.slice(0,60).forEach(r=>body.append(el("tr",{},
+      el("td",{},el("span",{class:"tag "+r.severidad,text:(SEV.find(s=>s[0]===r.severidad)||[0,r.severidad])[1]})),
+      el("td",{text:r.regla_id}),el("td",{class:"url",title:r.url,text:r.url}),el("td",{text:r.detalle+(r.recomendacion?" — "+r.recomendacion:"")}),
+      el("td",{},el("span",{class:"tag "+r.estado,text:r.estado})))));
+    count.textContent=rows.length?`Mostrando ${Math.min(60,rows.length)} de ${rows.length}`:"Nada coincide con el filtro.";
+  }
+  draw();
+  c.append(tools,count,el("div",{class:"tablewrap"},tbl));
+  return c;
+}
+
+function perfTable(wb){
+  const R=wb&&wb.Rendimiento;
+  const c=card("section",el("h2",{text:"Velocidad por página"}),el("div",{class:"sub",text:"Páginas medidas con PageSpeed en móvil, de peor a mejor."}));
+  c.style.marginTop="18px";
+  const rows=R?R.rows.filter(r=>num(r.puntaje_lab)!=null):[];
+  if(!rows.length){c.append(el("div",{class:"empty",text:R?"No hay mediciones válidas todavía (si dice cuota agotada, falta la clave de PageSpeed).":"Sin datos."}));return c;}
+  const last=rows.filter(r=>r.fecha_utc===rows[rows.length-1].fecha_utc).sort((a,b)=>num(a.puntaje_lab)-num(b.puntaje_lab));
+  const body=el("tbody");
+  last.forEach(r=>{const s=num(r.puntaje_lab);
+    const col=s>=90?"var(--good)":s>=50?"var(--warn)":"var(--bad)";
+    const bar=el("span",{class:"minibar",style:`width:0;background:${col}`});setTimeout(()=>bar.style.width=(s*.6)+"px",250);bar.style.transition="width .9s ease";
+    body.append(el("tr",{},el("td",{class:"url",title:r.url,text:r.url}),el("td",{class:"num"},bar,fmt(s)),
+      el("td",{class:"num",text:fmt(num(r.lcp_ms)/1000,1)+" s"}),el("td",{class:"num",text:fmt(num(r.tbt_ms),0)+" ms"}),el("td",{class:"num",text:fmt(num(r.cls),3)})));});
+  c.append(el("div",{class:"tablewrap"},el("table",{},el("thead",{},el("tr",{},el("th",{text:"URL"}),...["Puntaje","LCP","TBT","CLS"].map(h=>el("th",{class:"num",text:h})))),body)));
+  return c;
+}
+function riskCard(wb){
+  const c=card("",el("h2",{text:"Señales de riesgo"}),el("div",{class:"sub",text:"Prácticas que Google puede penalizar (solo se detectan, nunca se ejecutan)."}));
+  const R=wb&&wb.Riesgo;
+  if(!R){c.append(el("div",{class:"empty",text:"Sin datos de esta sección."}));return c;}
+  if(!R.rows.length){c.append(el("div",{class:"empty"},el("b",{class:"up",text:"✓ Sin señales detectadas "}),"en la última corrida."));return c;}
+  const ul=el("div",{class:"tablewrap"},el("table",{},el("thead",{},el("tr",{},...["Nivel","Regla","URL","Evidencia"].map(h=>el("th",{text:h})))),
+    el("tbody",{},...R.rows.slice(0,30).map(r=>el("tr",{},el("td",{text:r.nivel_riesgo}),el("td",{text:r.regla_id}),el("td",{class:"url",title:r.url,text:r.url}),el("td",{text:r.evidencia}))))));
+  c.append(ul);return c;
+}
+function gscCard(wb){
+  const c=card("",el("h2",{text:"Search Console"}),el("div",{class:"sub",text:"Búsquedas y páginas reales según Google."}));
+  const R=wb&&wb.Search_Console||(wb&&wb["Search Console"]);
+  if(!R||!R.rows.length){c.append(el("div",{class:"empty",text:"Todavía sin datos: falta dar acceso a la cuenta de servicio en Search Console y completar la columna search_console en Clientes."}));return c;}
+  const rows=R.rows.filter(r=>r.tipo==="consulta"||r.tipo==="query"||r.tipo).slice(0,12);
+  c.append(el("div",{class:"tablewrap"},el("table",{},el("thead",{},el("tr",{},el("th",{text:"Tipo"}),el("th",{text:"Clave"}),...["Clics","Impresiones","Posición"].map(h=>el("th",{class:"num",text:h})))),
+    el("tbody",{},...rows.map(r=>el("tr",{},el("td",{text:r.tipo}),el("td",{class:"url",title:r.clave,text:r.clave}),el("td",{class:"num",text:fmt(num(r.clics))}),el("td",{class:"num",text:fmt(num(r.impresiones))}),el("td",{class:"num",text:fmt(num(r.posicion),1)})))))));
+  return c;
+}
+function crawlCard(wb,st){
+  const c=card("section",el("h2",{text:"Páginas rastreadas"}));
+  c.style.marginTop="18px";
+  const R=wb&&wb.Crawl;
+  if(!R){c.append(el("div",{class:"empty",text:"Sin datos de rastreo todavía."}));return c;}
+  c.append(el("div",{class:"sub",text:R.rows.length<R.total?`Se muestran ${R.rows.length} de ${R.total} páginas.`:`${R.total} páginas.`}));
+  const body=el("tbody");
+  const q=el("input",{type:"search",placeholder:"Buscar URL o título","aria-label":"Buscar página",value:S.cq,oninput:e=>{S.cq=e.target.value;draw();}});
+  function draw(){body.replaceChildren();const t=S.cq.toLowerCase();
+    R.rows.filter(r=>!t||(r.url+" "+r.title).toLowerCase().includes(t)).slice(0,60).forEach(r=>body.append(el("tr",{},
+      el("td",{class:"url",title:r.url,text:r.url}),el("td",{text:r.status}),el("td",{class:"url",title:r.title,text:r.title||"(sin title)"}),
+      el("td",{class:"num",text:r.h1_count}),el("td",{text:r.in_sitemap==="TRUE"?"sí":"no"}),el("td",{class:"num",text:r.depth}),el("td",{class:"num",text:r.response_ms}))));}
+  draw();
+  c.append(el("div",{class:"tools"},q),el("div",{class:"tablewrap"},el("table",{},el("thead",{},el("tr",{},...["URL","Código","Title","H1","En sitemap","Prof.","ms"].map((h,i)=>el("th",{class:i>2&&i!==4?"num":"",text:h})))),body)));
+  return c;
+}
+
+const CMP=[
+  ["pct_title","Páginas con title",1],["pct_meta_desc","Con meta description",1],["pct_h1_unico","Con un solo H1",1],["pct_canonical","Con canonical",1],
+  ["pct_schema_jsonld","Con datos estructurados",1],["pct_imagenes_con_alt","Imágenes con texto alternativo",1],["pct_indexables","Indexables",1],["pct_en_sitemap","En el sitemap",1],
+  ["perf_puntaje_movil","Rendimiento móvil (0–100)",1],["lcp_ms_lab","LCP laboratorio (ms)",0],["tbt_ms_lab","TBT laboratorio (ms)",0],["ms_mediana","Respuesta mediana (ms)",0]];
+function renderCompare(m,T){
+  const c=card("",el("h2",{text:"Comparativa entre sitios"}),el("div",{class:"sub",text:"Barras llenas = mejor en los porcentajes. En los tiempos, menos es mejor."}));
+  const B=T.benchmark;
+  if(B.length<2){c.append(el("div",{class:"empty",text:"Hacen falta al menos dos sitios con corrida."}));m.append(c);return;}
+  const head=el("tr",{},el("th",{text:"Métrica"}),...B.map(b=>el("th",{class:"num",text:b.nombre})));
+  const body=el("tbody");
+  CMP.forEach(([k,l,hi])=>{
+    const cells=B.map(b=>{const v=num(b[k]);
+      if(v==null)return el("td",{class:"num",text:"—"});
+      const w=hi?Math.min(100,v):0;
+      return el("td",{class:"num"},hi?el("span",{class:"minibar",style:`width:${w*.7}px`}):null,fmt(v,v<1&&v>0?3:1));});
+    body.append(el("tr",{},el("td",{text:l}),...cells));});
+  c.append(el("div",{class:"tablewrap"},el("table",{},el("thead",{},head),body)));
+  m.append(c);
+  const c2=card("section",el("h2",{text:"Puntaje por sitio"}));c2.style.marginTop="14px";
+  T.comparativa.forEach(r=>{const v=num(r.puntaje_comparable)||0;
+    const bar=el("i",{style:"background:var(--accent);width:0"});setTimeout(()=>bar.style.width=v+"%",250);
+    const wrap=el("div",{class:"kpi",style:"margin:12px 0"},el("div",{class:"label"},r.nombre+" · "+fmt(v,1)+" comparable"),el("div",{class:"bar",style:"height:10px"},bar));
+    tipOn(wrap,r.nombre+": "+fmt(v,1));c2.append(wrap);});
+  m.append(c2);
+}
+
+/* ---------- Arranque ---------- */
+$("#refresh").addEventListener("click",loadLive);
+$("#audit").addEventListener("click",()=>startAudit(S.current&&S.current!=="__cmp"?S.current:"all"));
+$("#auditAll").addEventListener("click",()=>startAudit("all"));
+$("#pdf").addEventListener("click",makePdf);
+$("#addSite").addEventListener("click",()=>$("#siteDlg").showModal());
+$("#cancelSite").addEventListener("click",()=>$("#siteDlg").close());
+$("#siteForm").addEventListener("submit",async e=>{
+  e.preventDefault();const f=new FormData(e.target);const err=$("#siteErr");err.textContent="";
+  try{
+    await api("/api/site",{nombre:f.get("nombre"),dominio:f.get("dominio"),modo:f.get("modo"),autorizado:f.get("autorizado")==="on",render_js:f.get("render_js")==="on",max_urls:f.get("max_urls")});
+    $("#siteDlg").close();e.target.reset();S.current=String(f.get("nombre")).trim();await loadLive();
+  }catch(x){err.textContent=x.message;}
+});
+render();
+loadLive();
+</script>
+</body></html>
