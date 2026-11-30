@@ -29,6 +29,18 @@ class Renderer:
         self._pw = self._browser = self._ctx = None
         self._host_cache: dict[str, bool] = {}
         self.blocked_requests = 0
+        self.engine = ""
+
+    @staticmethod
+    def _launch(pw):
+        """Chromium propio si está; si no, el Edge o Chrome ya instalados en la computadora (no se baja nada)."""
+        errors = []
+        for channel in (None, "msedge", "chrome"):
+            try:
+                return pw.chromium.launch(channel=channel) if channel else pw.chromium.launch(), channel or "chromium"
+            except Exception as exc:  # noqa: BLE001
+                errors.append(f"{channel or 'chromium'}: {type(exc).__name__}")
+        raise RuntimeError("; ".join(errors))
 
     def start(self) -> None:
         try:
@@ -37,12 +49,12 @@ class Renderer:
             raise RenderUnavailable("Playwright no está instalado") from exc
         try:
             self._pw = sync_playwright().start()
-            self._browser = self._pw.chromium.launch()
+            self._browser, self.engine = self._launch(self._pw)
             self._ctx = self._browser.new_context(user_agent=self.user_agent, java_script_enabled=True)
             self._ctx.route("**/*", self._route)
         except Exception as exc:  # noqa: BLE001
             self.close()
-            raise RenderUnavailable(f"no se pudo iniciar Chromium: {type(exc).__name__}") from exc
+            raise RenderUnavailable(f"no se pudo iniciar un navegador (Chromium, Edge ni Chrome): {exc}") from exc
 
     def _host_ok(self, host: str) -> bool:
         if self.allow_private:

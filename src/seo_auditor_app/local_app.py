@@ -7,6 +7,7 @@ ninguna otra página abierta en tu navegador pueda ordenarle cosas.
 
 from __future__ import annotations
 
+import atexit
 import contextlib
 import csv
 import io
@@ -24,7 +25,7 @@ from seo_auditor.alerts import compare as compare_changes
 from seo_auditor.local import CLIENTES_HEADER, LocalWorkspace, _read_json, _write_json, safe_name
 from seo_auditor.panel import parse_clients
 
-from . import browser, scheduler
+from . import __version__, browser, instance, scheduler, updater
 
 WEB = Path(__file__).parent / "web"
 MAX_BODY = 64 * 1024
@@ -127,8 +128,45 @@ class Runner:
             return dict(self.state)
 
 
-def make_handler(ws: LocalWorkspace, runner: Runner, token: str, port: int, jobs: Jobs | None = None):
+class Updates:
+    """Estado de la búsqueda de versión nueva (una consulta a GitHub al abrir, o cuando el usuario la pide)."""
+
+    def __init__(self, ws: LocalWorkspace):
+        self.ws, self.lock = ws, threading.Lock()
+        self.info = {"available": False, "version": __version__, "checked": False}
+
+    def auto_enabled(self) -> bool:
+        return not (self.ws.root / updater.NO_AUTO).exists()
+
+    def check(self) -> dict:
+        res = updater.check(__version__)
+        res["checked"] = True
+        with self.lock:
+            self.info = res
+        return res
+
+    def start_background(self) -> None:
+        if self.auto_enabled() and getattr(sys, "frozen", False):
+            threading.Thread(target=self.check, daemon=True).start()
+
+    def snapshot(self) -> dict:
+        with self.lock:
+            out = dict(self.info)
+        out["auto"] = self.auto_enabled()
+        out["instalada"] = updater.current_target() is not None
+        out["version_actual"] = __version__
+        res = self.ws.root / updater.RESULT
+        out["ultima"] = _read_json(res, None)
+        if out["ultima"] is not None:
+            res.unlink(missing_ok=True)          # se muestra una sola vez
+        return out
+
+
+def make_handler(ws: LocalWorkspace, runner: Runner, token: str, port: int, jobs: Jobs | None = None,
+                 updates: Updates | None = None, ctl: dict | None = None):
     jobs = jobs or Jobs()
+    updates = updates or Updates(ws)
+    ctl = ctl or {}
     allowed_hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
 
     class H(BaseHTTPRequestHandler):
@@ -178,6 +216,10 @@ def make_handler(ws: LocalWorkspace, runner: Runner, token: str, port: int, jobs
                     return
                 html = (WEB / "index.html").read_text(encoding="utf-8").replace("__TOKEN__", token)
                 return self._send(200, html.encode("utf-8"), "text/html")
+            if url.path == "/api/ping":                      # sin token: solo dice qué app y versión es
+                if not self._guard(False):
+                    return
+                return self._json(200, {"app": "seo-auditor", "version": __version__})
             if not self._guard(True):
                 return
             if url.path == "/api/state":
@@ -185,7 +227,8 @@ def make_handler(ws: LocalWorkspace, runner: Runner, token: str, port: int, jobs
                 return self._json(200, {
                     "clientes": _read_clientes(ws), "comparativa": _objs(panel.get("Comparativa", {})),
                     "benchmark": _objs(panel.get("Benchmark", {})), "run": runner.snapshot(), "root": str(ws.root),
-                    "alertas": _read_json(ws.root / "alertas.json", {}), "ajustes": _settings(ws)})
+                    "alertas": _read_json(ws.root / "alertas.json", {}), "ajustes": _settings(ws),
+                    "version": __version__, "actualizacion": updates.snapshot()})
             if url.path == "/api/status":
                 return self._json(200, runner.snapshot())
             if url.path == "/api/tasks":
@@ -205,6 +248,33 @@ def make_handler(ws: LocalWorkspace, runner: Runner, token: str, port: int, jobs
                 data = self._body()
             except (ValueError, json.JSONDecodeError) as exc:
                 return self._json(400, {"error": str(exc)})
+            if path == "/api/focus":
+                if ctl.get("focus"):
+                    threading.Thread(target=ctl["focus"], daemon=True).start()
+                return self._json(200, {"ok": True})
+            if path == "/api/quit":
+                if runner.snapshot().get("running"):
+                    return self._json(409, {"error": "Hay una auditoría en curso."})
+                self._json(200, {"ok": True})
+                threading.Timer(0.4, ctl.get("quit") or (lambda: None)).start()
+                return
+            if path == "/api/update/check":
+                return self._json(200, updates.check())
+            if path == "/api/update/apply":
+                if runner.snapshot().get("running"):
+                    return self._json(409, {"error": "Esperá a que termine la auditoría en curso."})
+                info = updates.snapshot()
+                if not info.get("available"):
+                    return self._json(400, {"error": "No hay una versión nueva para instalar."})
+
+                def apply():
+                    prog, target = updater.prepare(ws.root, info)
+                    updater.launch_replacer(prog, target)
+                    threading.Timer(1.0, ctl.get("quit") or (lambda: None)).start()
+                    return True, "Actualizando: la app se va a cerrar y a abrir sola."
+                if not jobs.start("actualizacion", apply):
+                    return self._json(409, {"error": "Ya se está actualizando."})
+                return self._json(200, {"started": True})
             if path == "/api/audit":
                 site = str(data.get("site", "all"))
                 if site != "all":
@@ -270,6 +340,12 @@ def make_handler(ws: LocalWorkspace, runner: Runner, token: str, port: int, jobs
             self._json(200, {"ok": True, "ajustes": _settings(ws)})
 
         def _settings_save(self, d: dict) -> None:
+            if "update_check" in d:
+                flag = ws.root / updater.NO_AUTO
+                if d["update_check"]:
+                    flag.unlink(missing_ok=True)
+                else:
+                    flag.write_text("1", encoding="utf-8")
             if "psi_key" in d:
                 key = str(d["psi_key"]).strip()
                 if len(key) > 200 or any(c.isspace() for c in key):
@@ -321,7 +397,7 @@ def make_handler(ws: LocalWorkspace, runner: Runner, token: str, port: int, jobs
 def _settings(ws: LocalWorkspace) -> dict:
     from seo_auditor.gsc_oauth import TokenStore
     return {"programacion": _read_json(ws.root / "programacion.json", {"enabled": False}),
-            "navegador": browser.installed(ws.root), "google": TokenStore(ws.root).load() is not None,
+            "navegador": browser.installed(ws.root), "navegador_usado": browser.available(ws.root), "google": TokenStore(ws.root).load() is not None,
             "psi": (ws.root / "pagespeed.key").exists(), "dias": scheduler.DAYS}
 
 
@@ -332,14 +408,16 @@ def _read_clientes(ws: LocalWorkspace) -> list[dict]:
     return [{k.strip().lower(): (v or "") for k, v in r.items() if k} for r in rows if any((v or "").strip() for v in r.values())]
 
 
-def start_server(root: Path | None = None):
+def start_server(root: Path | None = None, ctl: dict | None = None):
     ws = LocalWorkspace(root or default_root())
     ws.init()
     token = secrets.token_urlsafe(24)
     runner = Runner(ws)
     apply_env(ws)
+    updates = Updates(ws)
     srv = ThreadingHTTPServer(("127.0.0.1", 0), BaseHTTPRequestHandler)
-    srv.RequestHandlerClass = make_handler(ws, runner, token, srv.server_address[1])
+    srv.RequestHandlerClass = make_handler(ws, runner, token, srv.server_address[1], updates=updates, ctl=ctl)
+    srv.updates = updates
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     return srv, token, ws
 
@@ -370,9 +448,32 @@ def main(argv: list[str] | None = None) -> int:
     if "--run-scheduled" in argv:
         ws = LocalWorkspace(root or default_root())
         return run_scheduled(ws)
-    srv, token, ws = start_server(root)
+    selftest = "--selftest" in argv
+    if not selftest:
+        state = instance.negotiate(root or default_root(), __version__)
+        if state != "free":                  # ya hay una abierta (se la trajo al frente): no abrir otra
+            return 0
+    window = {}
+
+    def focus():
+        w = window.get("w")
+        if w is not None:
+            with contextlib.suppress(Exception):
+                w.restore()
+                w.show()
+
+    def quit_app():
+        with contextlib.suppress(Exception):
+            instance.clear(root or default_root())
+        os._exit(0)
+
+    srv, token, ws = start_server(root, ctl={"focus": focus, "quit": quit_app})
     url = f"http://127.0.0.1:{srv.server_address[1]}/"
-    if "--selftest" in argv:
+    if not selftest:
+        instance.write(ws.root, srv.server_address[1], token, __version__)
+        atexit.register(instance.clear, ws.root, srv.server_address[1])
+        srv.updates.start_background()
+    if selftest:
         import urllib.request
         req = urllib.request.Request(url, headers={"Host": f"127.0.0.1:{srv.server_address[1]}"})
         html = urllib.request.urlopen(req, timeout=10).read().decode()
@@ -412,7 +513,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0 if ok else 1
     try:
         import webview  # pywebview: ventana propia
-        webview.create_window("SEO Auditor", url, width=1280, height=860, min_size=(900, 600))
+        window["w"] = webview.create_window("SEO Auditor", url, width=1280, height=860, min_size=(900, 600))
         webview.start()
     except Exception:  # noqa: BLE001 - sin pywebview o sin motor web, se abre el navegador
         webbrowser.open(url)

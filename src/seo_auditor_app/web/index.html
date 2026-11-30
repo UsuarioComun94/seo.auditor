@@ -118,6 +118,7 @@ input[type=search],select{font:inherit;font-size:13px;padding:6px 10px;border:1p
     <button class="btn" id="refresh" type="button">Actualizar</button>
     <button class="btn" id="settings" type="button">Ajustes</button>
   </div>
+  <div id="updBanner"></div>
   <div id="banner"></div>
   <pre id="runlog" class="banner" hidden style="white-space:pre-wrap;font:12.5px/1.5 ui-monospace,Menlo,Consolas,monospace;margin-top:0"></pre>
   <dialog id="setDlg"><div style="display:grid;gap:14px;width:min(88vw,460px)">
@@ -130,7 +131,13 @@ input[type=search],select{font:inherit;font-size:13px;padding:6px 10px;border:1p
       <div class="sub">Corre sola, con la app cerrada, pero solo si la computadora está prendida a esa hora.</div></section>
     <section><h2 style="font-size:14px">Sitios con JavaScript</h2>
       <div class="sub" id="jsTxt"></div>
-      <button class="btn" id="jsInstall" type="button" style="margin-top:8px">Instalar navegador (≈150 MB, una vez)</button></section>
+      <button class="btn" id="jsInstall" type="button" style="margin-top:8px">Bajar navegador (≈150 MB, una vez)</button></section>
+    <section><h2 style="font-size:14px">Versión y actualizaciones</h2>
+      <div class="sub" id="verTxt"></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;align-items:center">
+        <button class="btn" id="updCheck" type="button">Buscar actualizaciones</button>
+        <button class="btn" id="updApply" type="button" hidden>Instalar y reiniciar</button>
+        <label class="sub"><input type="checkbox" id="updAuto"> Buscar al abrir</label></div></section>
     <section><h2 style="font-size:14px">Velocidad (PageSpeed)</h2>
       <div class="sub" id="psiTxt"></div>
       <div style="display:flex;gap:8px;margin-top:8px"><input id="psiKey" type="password" placeholder="Clave de la API de PageSpeed" style="flex:1" autocomplete="off"><button class="btn" id="psiSave" type="button">Guardar</button></div></section>
@@ -252,13 +259,27 @@ async function loadLive(){
   try{
     const st=await api("/api/state");
     S.panel={at:Date.now(),clientes:st.clientes,comparativa:st.comparativa,benchmark:st.benchmark,sites:{}};
-    S.source="live";S.at=Date.now();S.error=null;S.root=st.root;S.sites={};S.alertas=st.alertas||{};S.aj=st.ajustes||{};
+    S.source="live";S.at=Date.now();S.error=null;S.root=st.root;S.sites={};S.alertas=st.alertas||{};S.aj=st.ajustes||{};S.upd=st.actualizacion||{};S.ver=st.version||"";
     const names=(st.clientes.length?st.clientes:st.comparativa).map(r=>r.nombre);
     if(!S.current||(S.current!=="__cmp"&&!names.includes(S.current)))S.current=names[0];
     if(st.run&&st.run.running)watchRun();
   }catch(e){S.error="No se pudo leer el panel local: "+e.message;}
-  render();
+  render();renderUpd();
   if(S.source==="live")loadSite(S.current,true);
+}
+function renderUpd(){
+  const b=$("#updBanner");b.replaceChildren();const u=S.upd||{};
+  if(u.ultima&&u.ultima.msg&&!u.ultima.visto){b.append(el("div",{class:"banner"},(u.ultima.ok?"✓ ":"✗ ")+u.ultima.msg));}
+  if(u.available){
+    const btn=el("button",{class:"btn",type:"button",text:u.instalada?"Instalar y reiniciar":"Ver cómo actualizar"});
+    btn.addEventListener("click",()=>applyUpd());
+    b.append(el("div",{class:"banner"},"Hay una versión nueva: "+u.version+" (tenés la "+(u.version_actual||S.ver)+"). ",btn));
+  }
+}
+async function applyUpd(){
+  const u=S.upd||{};
+  if(!u.instalada){$("#setMsg").textContent="Estás corriendo desde el código fuente: actualizá con git pull.";return;}
+  try{await api("/api/update/apply",{});$("#setMsg").textContent="Descargando y verificando…";pollTasks();}catch(e){alert(e.message);}
 }
 async function loadSite(name,refresh){
   if(!name||name==="__cmp")return;
@@ -608,8 +629,12 @@ function renderCompare(m,T){
 function fillSettings(){
   const a=S.aj||{},p=a.programacion||{};
   $("#schedTxt").textContent=p.enabled?"Activa: "+(p.texto||""):"No está programada.";
-  $("#jsTxt").textContent=a.navegador?"Listo: el navegador de renderizado está instalado.":"Hace falta solo para Google Sites o páginas armadas con JavaScript.";
-  $("#jsInstall").hidden=!!a.navegador;
+  const nav=a.navegador_usado;
+  $("#jsTxt").textContent=nav?"Listo: se usa "+nav+" (ya está en tu computadora, no hace falta instalar nada).":"No se encontró Edge ni Chrome. Para Google Sites o páginas con JavaScript bajá el navegador de renderizado (una vez).";
+  $("#jsInstall").hidden=!!nav;
+  const u=S.upd||{};
+  $("#verTxt").textContent="Versión "+(u.version_actual||S.ver||"")+(u.available?" · disponible "+u.version:(u.checked?" · estás al día":""))+(u.motivo?" · "+u.motivo:"");
+  $("#updApply").hidden=!(u.available&&u.instalada);$("#updAuto").checked=u.auto!==false;
   $("#psiTxt").textContent=a.psi?"Hay una clave guardada en tu computadora.":"Sin clave, Google limita mucho las mediciones. Es gratis en Google Cloud.";
   $("#gTxt").textContent=a.google?"Conectado: se leen clics e impresiones de las propiedades que pongas en cada sitio.":"Sin conectar. Pasos en docs/APP.md (crear el ID de cliente de Google).";
   $("#gOff").hidden=!a.google;
@@ -632,6 +657,9 @@ $("#settings").addEventListener("click",()=>{fillSettings();$("#setMsg").textCon
 $("#setClose").addEventListener("click",()=>$("#setDlg").close());
 async function sched(on){try{const j=await api("/api/schedule",{enabled:on,day:+dayS.value,hour:+hourS.value});S.aj=j.ajustes;fillSettings();$("#setMsg").textContent=on?"Programada.":"Desactivada.";}catch(e){$("#setMsg").textContent=e.message;}}
 $("#schedOn").addEventListener("click",()=>sched(true));$("#schedOff").addEventListener("click",()=>sched(false));
+$("#updCheck").addEventListener("click",async()=>{try{S.upd={...(S.upd||{}),...await api("/api/update/check",{})};fillSettings();renderUpd();$("#setMsg").textContent=S.upd.available?"Hay una versión nueva.":(S.upd.motivo||"Estás al día.");}catch(e){$("#setMsg").textContent=e.message;}});
+$("#updApply").addEventListener("click",applyUpd);
+$("#updAuto").addEventListener("change",async e=>{try{await api("/api/settings",{update_check:e.target.checked});}catch(x){$("#setMsg").textContent=x.message;}});
 $("#jsInstall").addEventListener("click",async()=>{try{await api("/api/browser/install",{});$("#setMsg").textContent="Descargando el navegador…";pollTasks();}catch(e){$("#setMsg").textContent=e.message;}});
 $("#psiSave").addEventListener("click",async()=>{try{const j=await api("/api/settings",{psi_key:$("#psiKey").value});$("#psiKey").value="";S.aj=j.ajustes;fillSettings();$("#setMsg").textContent="Guardado.";}catch(e){$("#setMsg").textContent=e.message;}});
 $("#gOn").addEventListener("click",async()=>{try{await api("/api/google/connect",{client_id:$("#gId").value,client_secret:$("#gSec").value});$("#setMsg").textContent="Se abrió el navegador: aceptá el permiso de lectura.";pollTasks();}catch(e){$("#setMsg").textContent=e.message;}});

@@ -128,3 +128,29 @@ def test_js_platform_turns_rendering_on_automatically(js_site, monkeypatch):
     res = Crawler(cfg_for(js_site, False)).run()      # render_js apagado en la config
     assert calls and res.pages[js_site].title == "Renderizado"
     assert any("automáticamente" in n for n in res.notes)
+
+
+def test_launch_falls_back_to_system_browsers():
+    from seo_auditor.render import Renderer
+
+    class Chromium:
+        def __init__(self, ok):
+            self.ok, self.tried = ok, []
+
+        def launch(self, channel=None):
+            self.tried.append(channel)
+            if channel not in self.ok:
+                raise RuntimeError("no")
+            return f"browser-{channel}"
+
+    class PW:
+        def __init__(self, ok):
+            self.chromium = Chromium(ok)
+
+    pw = PW({"msedge"})
+    assert Renderer._launch(pw) == ("browser-msedge", "msedge") and pw.chromium.tried == [None, "msedge"]
+    pw = PW({None})
+    assert Renderer._launch(pw)[1] == "chromium"
+    import pytest
+    with pytest.raises(RuntimeError, match="chrome"):
+        Renderer._launch(PW(set()))

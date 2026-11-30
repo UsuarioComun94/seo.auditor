@@ -1,3 +1,3 @@
-"""App de escritorio de seo.auditor: lanza auditorías en GitHub y muestra cómo van. Gratis, sin servidor propio."""
+"""App de escritorio de seo.auditor: auditorías locales (y, opcionalmente, en GitHub). Gratis, sin servidor propio."""
 
-__version__ = "0.1.0"
+__version__ = "0.3.3"
