@@ -39,7 +39,8 @@ class Renderer:
             try:
                 return pw.chromium.launch(channel=channel) if channel else pw.chromium.launch(), channel or "chromium"
             except Exception as exc:  # noqa: BLE001
-                errors.append(f"{channel or 'chromium'}: {type(exc).__name__}")
+                detail = (str(exc).strip().splitlines() or [type(exc).__name__])[0][:80]
+                errors.append(f"{channel or 'chromium'}: {detail}")
         raise RuntimeError("; ".join(errors))
 
     def start(self) -> None:
