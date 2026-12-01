@@ -294,6 +294,14 @@ def make_handler(ws: LocalWorkspace, runner: Runner, token: str, port: int, jobs
                 if not jobs.start("navegador", lambda: browser.install(ws.root)):
                     return self._json(409, {"error": "Ya se está instalando."})
                 return self._json(200, {"started": True})
+            if path == "/api/browser/test":
+                def probe():
+                    from seo_auditor.render import Renderer
+                    apply_env(ws)
+                    return Renderer("seo-auditor-probe").probe()
+                if not jobs.start("prueba del navegador", probe):
+                    return self._json(409, {"error": "Ya se está probando."})
+                return self._json(200, {"started": True})
             if path == "/api/google/connect":
                 cid, sec = str(data.get("client_id", "")).strip(), str(data.get("client_secret", "")).strip()
                 if not cid or len(cid) > 300 or len(sec) > 300:

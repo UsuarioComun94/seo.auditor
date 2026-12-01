@@ -131,6 +131,7 @@ input[type=search],select{font:inherit;font-size:13px;padding:6px 10px;border:1p
       <div class="sub">Corre sola, con la app cerrada, pero solo si la computadora está prendida a esa hora.</div></section>
     <section><h2 style="font-size:14px">Sitios con JavaScript</h2>
       <div class="sub" id="jsTxt"></div>
+      <button class="btn" id="jsTest" type="button" style="margin-top:8px">Probar navegador</button>
       <button class="btn" id="jsInstall" type="button" style="margin-top:8px">Bajar navegador (≈150 MB, una vez)</button></section>
     <section><h2 style="font-size:14px">Versión y actualizaciones</h2>
       <div class="sub" id="verTxt"></div>
@@ -660,6 +661,7 @@ $("#schedOn").addEventListener("click",()=>sched(true));$("#schedOff").addEventL
 $("#updCheck").addEventListener("click",async()=>{try{S.upd={...(S.upd||{}),...await api("/api/update/check",{})};fillSettings();renderUpd();$("#setMsg").textContent=S.upd.available?"Hay una versión nueva.":(S.upd.motivo||"Estás al día.");}catch(e){$("#setMsg").textContent=e.message;}});
 $("#updApply").addEventListener("click",applyUpd);
 $("#updAuto").addEventListener("change",async e=>{try{await api("/api/settings",{update_check:e.target.checked});}catch(x){$("#setMsg").textContent=x.message;}});
+$("#jsTest").addEventListener("click",async()=>{try{await api("/api/browser/test",{});$("#setMsg").textContent="Probando el navegador…";pollTasks();}catch(e){$("#setMsg").textContent=e.message;}});
 $("#jsInstall").addEventListener("click",async()=>{try{await api("/api/browser/install",{});$("#setMsg").textContent="Descargando el navegador…";pollTasks();}catch(e){$("#setMsg").textContent=e.message;}});
 $("#psiSave").addEventListener("click",async()=>{try{const j=await api("/api/settings",{psi_key:$("#psiKey").value});$("#psiKey").value="";S.aj=j.ajustes;fillSettings();$("#setMsg").textContent="Guardado.";}catch(e){$("#setMsg").textContent=e.message;}});
 $("#gOn").addEventListener("click",async()=>{try{await api("/api/google/connect",{client_id:$("#gId").value,client_secret:$("#gSec").value});$("#setMsg").textContent="Se abrió el navegador: aceptá el permiso de lectura.";pollTasks();}catch(e){$("#setMsg").textContent=e.message;}});

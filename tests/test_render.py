@@ -154,3 +154,12 @@ def test_launch_falls_back_to_system_browsers():
     import pytest
     with pytest.raises(RuntimeError, match="chrome"):
         Renderer._launch(PW(set()))
+
+
+def test_probe_reports_working_engine_and_failure_reason(monkeypatch):
+    from seo_auditor.render import Renderer
+    ok, msg = Renderer("ua").probe()
+    assert ok and msg.startswith("Funciona con")
+    monkeypatch.setattr(Renderer, "_launch", staticmethod(lambda pw, d=80: (_ for _ in ()).throw(RuntimeError("edge: no existe"))))
+    ok, msg = Renderer("ua").probe()
+    assert not ok and "edge: no existe" in msg

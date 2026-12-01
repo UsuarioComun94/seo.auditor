@@ -32,15 +32,15 @@ class Renderer:
         self.engine = ""
 
     @staticmethod
-    def _launch(pw):
+    def _launch(pw, detail: int = 80):
         """Chromium propio si está; si no, el Edge o Chrome ya instalados en la computadora (no se baja nada)."""
         errors = []
         for channel in (None, "msedge", "chrome"):
             try:
                 return pw.chromium.launch(channel=channel) if channel else pw.chromium.launch(), channel or "chromium"
             except Exception as exc:  # noqa: BLE001
-                detail = (str(exc).strip().splitlines() or [type(exc).__name__])[0][:80]
-                errors.append(f"{channel or 'chromium'}: {detail}")
+                why = (str(exc).strip().splitlines() or [type(exc).__name__])[0][:detail]
+                errors.append(f"{channel or 'chromium'}: {why}")
         raise RuntimeError("; ".join(errors))
 
     def start(self) -> None:
@@ -56,6 +56,32 @@ class Renderer:
         except Exception as exc:  # noqa: BLE001
             self.close()
             raise RenderUnavailable(f"no se pudo iniciar un navegador (Chromium, Edge ni Chrome): {exc}") from exc
+
+    def probe(self, detail: int = 220) -> tuple[bool, str]:
+        """Prueba real: abre el navegador y arma una página mínima. Devuelve (ok, motivo legible)."""
+        try:
+            from playwright.sync_api import sync_playwright
+        except ImportError:
+            return False, "Playwright no está instalado"
+        pw = None
+        try:
+            pw = sync_playwright().start()
+            browser, engine = self._launch(pw, detail)
+            try:
+                page = browser.new_page()
+                page.set_content("<h1>ok</h1><script>document.title='js'</script>")
+                ok = page.title() == "js"
+            finally:
+                browser.close()
+            return ok, f"Funciona con {engine}." if ok else f"Abrió {engine} pero no ejecutó JavaScript."
+        except Exception as exc:  # noqa: BLE001
+            return False, f"No arrancó: {str(exc).strip()[:2 * detail]}" if str(exc).strip() else f"No arrancó ({type(exc).__name__})"
+        finally:
+            if pw:
+                try:
+                    pw.stop()
+                except Exception:  # noqa: BLE001
+                    pass
 
     def _host_ok(self, host: str) -> bool:
         if self.allow_private:
