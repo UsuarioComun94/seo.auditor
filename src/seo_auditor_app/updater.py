@@ -183,11 +183,16 @@ def prepare(home: Path, info: dict, platform: str | None = None, downloader=down
     return extract_exe(zp, work), target
 
 
+def _child_env() -> dict:
+    """PyInstaller (onefile): un proceso hijo que es otra instancia del programa no debe heredar la carpeta temporal."""
+    return {**os.environ, "PYINSTALLER_RESET_ENVIRONMENT": "1"}
+
+
 def launch_replacer(prog: Path, target: Path, platform: str | None = None) -> None:
     args = [str(prog), "--finish-update", str(target), str(os.getpid())]
     if (platform or sys.platform) == "darwin":
         args.append(str(prog.parents[2]))
-    kw = {"stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL, "close_fds": True}
+    kw = {"stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL, "close_fds": True, "env": _child_env()}
     if os.name == "nt":
         kw["creationflags"] = 0x00000008 | 0x00000200 | 0x08000000     # DETACHED | NEW_GROUP | NO_WINDOW
     else:
@@ -239,10 +244,10 @@ def finish_update(target: str, old_pid: int, new_app: str | None = None, home: P
     if relaunch and target_p.exists():
         try:
             if platform == "darwin":
-                subprocess.Popen(["open", str(target_p)])
+                subprocess.Popen(["open", str(target_p)], env=_child_env())
             else:
                 kw = {"creationflags": 0x00000008 | 0x00000200 | 0x08000000} if os.name == "nt" else {}
-                subprocess.Popen([str(target_p)], stdin=subprocess.DEVNULL, close_fds=True, **kw)
+                subprocess.Popen([str(target_p)], stdin=subprocess.DEVNULL, close_fds=True, env=_child_env(), **kw)
         except OSError:
             pass
     return 0 if ok else 1

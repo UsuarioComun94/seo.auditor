@@ -16,6 +16,7 @@ import urllib.request
 from pathlib import Path
 
 FILE = "instancia.json"
+_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))   # localhost nunca por el proxy del sistema
 
 
 def parse_version(v: str) -> tuple[int, ...]:
@@ -65,7 +66,7 @@ def _call(info: dict, route: str, method: str = "GET", timeout: float = 2.0) -> 
         f"http://127.0.0.1:{info['port']}{route}", method=method, data=b"{}" if method == "POST" else None,
         headers={"Host": f"127.0.0.1:{info['port']}", "X-Token": info["token"], "Content-Type": "application/json"})
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as r:
+        with _OPENER.open(req, timeout=timeout) as r:
             return json.loads(r.read().decode("utf-8"))
     except urllib.error.HTTPError as exc:
         try:

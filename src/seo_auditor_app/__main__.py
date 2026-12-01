@@ -54,9 +54,10 @@ def main(argv: list[str] | None = None) -> int:
     if argv and argv[0] == "--finish-update":     # lo corre la versión nueva para reemplazar a la vieja
         from . import updater
         from .local_app import default_root
-        rest = argv[1:]
+        relaunch = "--no-relaunch" not in argv        # las pruebas del instalador no reabren la app
+        rest = [a for a in argv[1:] if a != "--no-relaunch"]
         pid = int(rest[1]) if len(rest) > 1 and rest[1].isdigit() else 0
-        return updater.finish_update(rest[0], pid, rest[2] if len(rest) > 2 else None, home=default_root())
+        return updater.finish_update(rest[0], pid, rest[2] if len(rest) > 2 else None, home=default_root(), relaunch=relaunch)
     if "--github" in argv:                       # la versión anterior: lanza auditorías en GitHub
         argv = [a for a in argv if a != "--github"]
         if "--selftest" in argv:

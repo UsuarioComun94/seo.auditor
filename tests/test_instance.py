@@ -87,3 +87,15 @@ def test_clear_only_removes_own_file(tmp_path):
     assert instance.read(tmp_path)
     instance.clear(tmp_path, 5000)
     assert instance.read(tmp_path) is None
+
+
+def test_ping_ignores_system_proxy(tmp_path, monkeypatch):
+    monkeypatch.setenv("HTTP_PROXY", "http://127.0.0.1:9")      # proxy inexistente: no debe usarse para localhost
+    monkeypatch.setenv("http_proxy", "http://127.0.0.1:9")
+    monkeypatch.delenv("NO_PROXY", raising=False)
+    monkeypatch.delenv("no_proxy", raising=False)
+    srv, token, ws, port = _serve(tmp_path)
+    try:
+        assert instance.alive(instance.read(tmp_path))
+    finally:
+        srv.shutdown()

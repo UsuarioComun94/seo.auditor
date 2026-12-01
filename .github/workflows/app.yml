@@ -82,6 +82,28 @@ jobs:
         run: |
           dist/seo-auditor.app/Contents/MacOS/seo-auditor --selftest
           cat selftest.txt
+      - name: Prueba real del reemplazo al actualizar (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          SEO_AUDITOR_HOME: ${{ runner.temp }}\home-upd
+        run: |
+          Set-Content -Path old.exe -Value "version vieja"
+          $p = Start-Process -FilePath "dist\seo-auditor.exe" -ArgumentList "--finish-update","$PWD\old.exe","0","--no-relaunch" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { Get-Content "$env:SEO_AUDITOR_HOME\resultado.json"; exit 1 }
+          if ((Get-FileHash old.exe).Hash -ne (Get-FileHash dist\seo-auditor.exe).Hash) { Write-Host "el reemplazo no copió el .exe nuevo"; exit 1 }
+          Get-Content "$env:SEO_AUDITOR_HOME\resultado.json"
+      - name: Prueba real del reemplazo al actualizar (macOS)
+        if: runner.os == 'macOS'
+        env:
+          SEO_AUDITOR_HOME: ${{ runner.temp }}/home-upd
+        run: |
+          cp -R dist/seo-auditor.app old.app
+          echo "marca" > old.app/Contents/MARCA_VIEJA
+          dist/seo-auditor.app/Contents/MacOS/seo-auditor --finish-update "$PWD/old.app" 0 "$PWD/dist/seo-auditor.app" --no-relaunch
+          test -x old.app/Contents/MacOS/seo-auditor
+          test ! -e old.app/Contents/MARCA_VIEJA
+          cat "$SEO_AUDITOR_HOME/resultado.json"
       - name: Comprimir
         shell: bash
         run: |

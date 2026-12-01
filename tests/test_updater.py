@@ -130,3 +130,15 @@ def test_system_browser_detection(tmp_path):
     assert browser.system_browser(env=env, platform="win32", exists=lambda p: False) == ""
     assert browser.system_browser(platform="darwin", exists=lambda p: p.endswith("Google Chrome.app")) == "Google Chrome"
     assert browser.available(tmp_path, platform="win32", env=env, exists=lambda p: False) == ""
+
+
+def test_children_reset_pyinstaller_environment(monkeypatch, tmp_path):
+    calls = []
+    monkeypatch.setattr(updater.subprocess, "Popen", lambda args, **kw: calls.append(kw))
+    updater.launch_replacer(tmp_path / "n.exe", tmp_path / "o.exe", platform="win32")
+    assert calls[0]["env"]["PYINSTALLER_RESET_ENVIRONMENT"] == "1"
+    new = tmp_path / "n.exe"
+    new.write_bytes(b"N")
+    monkeypatch.setattr(updater.sys, "executable", str(new))
+    updater.finish_update(str(tmp_path / "o.exe"), 0, wait=2, sleep=lambda s: None, platform="win32")
+    assert calls[1]["env"]["PYINSTALLER_RESET_ENVIRONMENT"] == "1"
