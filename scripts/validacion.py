@@ -46,6 +46,43 @@ def summary(ws: LocalWorkspace, name: str, mode: str) -> str:
     return "\n".join(out)
 
 
+def diagnostico(row: dict) -> str:
+    """Detalle crudo de un sitio propio para decidir si cada hallazgo es real (títulos, schema, imágenes)."""
+    import json
+    from collections import defaultdict
+    from urllib.parse import urlsplit
+    from seo_auditor.config import parse_config
+    from seo_auditor.crawler import Crawler
+    crawl = {"max_urls": 40, "delay_seconds": float(row.get("delay_seconds") or 0.5), "respect_robots": True,
+             "render_js": row.get("render_js", "").upper() == "TRUE"}
+    res = Crawler(parse_config({"name": row["nombre"], "domain": row["dominio"], "mode": row["modo"], "crawl": crawl})).run()
+    out = [f"### Diagnóstico {row['nombre']}", ""]
+    titles = defaultdict(list)
+    for u, pg in res.pages.items():
+        if pg.is_content_page:
+            titles[(pg.title or "").strip()].append(urlsplit(u).path or "/")
+    out.append("Títulos repetidos:")
+    for t, paths in titles.items():
+        if len(paths) > 1:
+            out.append(f"- «{t[:60]}»: {', '.join(paths[:6])}")
+    first = next(iter(res.pages.values()), None)
+    if first:
+        types = []
+        for raw in first.jsonld:
+            try:
+                data = json.loads(raw)
+            except ValueError:
+                types.append("JSON inválido")
+                continue
+            nodes = data.get("@graph", [data]) if isinstance(data, dict) else data
+            types += [str(n.get("@type")) for n in nodes if isinstance(n, dict)]
+        out.append(f"Portada: bloques JSON-LD={len(first.jsonld)} tipos={types} H1={first.h1_count} subtítulos={first.subheading_count} palabras={first.main_word_count}")
+    imgs = {i["src"][:90] for pg in res.pages.values() for i in pg.images if not i.get("has_alt")}
+    out.append("Imágenes sin alt: " + "; ".join(sorted(imgs)[:8]))
+    out.append("Notas del rastreo: " + " | ".join(res.notes))
+    return "\n".join(out) + "\n"
+
+
 def run(root: Path, sites_csv: Path) -> int:
     shutil.rmtree(root, ignore_errors=True)
     ws = LocalWorkspace(root)
@@ -61,6 +98,11 @@ def run(root: Path, sites_csv: Path) -> int:
     for r in rows:
         if ws.book_path(r["nombre"]).exists():
             print(summary(ws, r["nombre"], r["modo"]))
+            if r["modo"] != "competitor":
+                try:
+                    print(diagnostico(r))
+                except Exception as exc:  # noqa: BLE001
+                    print(f"(diagnóstico falló: {type(exc).__name__}: {exc})\n")
         else:
             print(f"## {r['nombre']}: sin resultados\n")
     return code
