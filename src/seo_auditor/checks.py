@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from collections import defaultdict
 
-from . import risk
+from . import attacks, risk
 from .models import CrawlResult, Issue, PageRecord
 from .rules import Rule
 from .urls import Scope, canon_key, normalize_url
@@ -33,6 +33,9 @@ RECOMMENDATIONS = {
     "ONP-005": "Dejar un único H1 y usar H2/H3 para el resto.",
     "ONP-006": "Agregar un atributo alt descriptivo (o alt vacío si la imagen es decorativa).",
 }
+
+
+RECOMMENDATIONS.update(attacks.RECOMMENDATIONS)
 
 
 class _Emitter:
@@ -322,6 +325,11 @@ def run_checks(result: CrawlResult, rules: dict[str, Rule], scope: Scope | None 
     for directory, cluster in risk.doorway_clusters([p for p in pages.values() if not _is_alias(p, pages)]):
         first = sorted(cluster, key=lambda x: x.url)[0]
         em.add("RSK-005", first.url, f"{len(cluster)} páginas casi idénticas en {directory}", directory)
+
+    # ---------- Compromiso del sitio, zona gris y buenas prácticas (solo detección) ----------
+    live = {u: p for u, p in pages.items()}
+    attacks.page_signals(em, result, live, own_host, _is_alias)
+    attacks.site_signals(em, result, live, own_host, _is_alias)
 
     order = {"critical": 0, "high": 1, "medium": 2, "low": 3, "info": 4}
     em.issues.sort(key=lambda i: (order.get(i.severity, 9), i.rule_id, i.url, i.target))

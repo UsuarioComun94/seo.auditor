@@ -22,6 +22,7 @@
 | Riesgo grey/black hat | Texto y enlaces ocultos, cloaking, spam saliente, páginas puerta: **solo detección**, fuera del puntaje |
 | Seguimiento | Puntaje de salud 0–100, diff entre corridas (nuevo / recurrente / resuelto), histórico |
 | Multi-sitio | Panel en Drive con configs privadas, pestañas Comparativa y Benchmark solo para el administrador |
+| Señales de riesgo y ataques | Detección de hackeo/SEO negativo, zona gris y buenas prácticas, solo detección ([docs/RISK.md](docs/RISK.md)) |
 | Competencia | Modo `competitor` con límites validados por código ([ética](docs/ETHICS.md)) |
 | Sitios con JavaScript | Renderizado con Chromium, activado solo en plataformas que lo necesitan |
 

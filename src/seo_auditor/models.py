@@ -33,6 +33,16 @@ class PageRecord:
     anchors: list = field(default_factory=list)          # (href, texto, oculto)
     main_word_count: int = 0
     main_words: frozenset = field(default_factory=frozenset)
+    # Señales de compromiso del sitio y buenas prácticas (ver parser)
+    lang: str = ""
+    has_viewport: bool = False
+    script_flags: list = field(default_factory=list)
+    js_redirects: list = field(default_factory=list)
+    js_referrer_redirect: bool = False
+    hidden_iframes: list = field(default_factory=list)
+    affiliate_no_rel: list = field(default_factory=list)
+    cjk_ratio: float = 0.0
+    spam_words: list = field(default_factory=list)
     # Comparación con el user-agent de Googlebot (solo own/client con compare_googlebot_ua)
     cloak: dict = field(default_factory=dict)            # {"similarity": float, "words": int, "title_user": str, "title_bot": str}
     # Contexto del crawl
@@ -65,6 +75,9 @@ class CrawlResult:
     sitemap_urls: list[str] = field(default_factory=list)
     robots_url: str = ""
     robots_status: int = 0
+    robots_blocks_all: bool = False      # robots.txt con "Disallow: /" para todos los bots
+    soft404: dict = field(default_factory=dict)          # {"url", "status"} de la prueba de URL inexistente
+    referrer_probe: list = field(default_factory=list)   # [{"url", "status", "location"}] con Referer de buscador
     blocked_links: dict[str, set[str]] = field(default_factory=dict)  # url bloqueada -> páginas que la enlazan
     external: dict[str, int] = field(default_factory=dict)            # url externa -> status (0 = no responde)
     truncated: bool = False

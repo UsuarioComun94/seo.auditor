@@ -164,8 +164,13 @@ class SheetsPublisher:
                 spreadsheetId=self.id, range=f"'{tab}'!A2:{_col(ncols)}").execute()
             return resp.get("values", [])
 
+        try:                      # el historial de páginas solo alimenta los avisos de cambios: si falla, no frena nada
+            crawl = rows("Crawl")
+        except Exception:  # noqa: BLE001
+            crawl = []
         return parse_previous(rows("Issues"), rows("Historico"), domain,
-                              self.tabs["Issues"]["columns"], self.tabs["Historico"]["columns"])
+                              self.tabs["Issues"]["columns"], self.tabs["Historico"]["columns"],
+                              crawl, self.tabs["Crawl"]["columns"])
 
     def write_all(self, tabs: dict[str, list[list]]) -> None:
         for name, rows in tabs.items():

@@ -200,9 +200,20 @@ def build_pdf(book: dict, out_path: str | Path, site: str = "", panel: dict | No
 
     story.append(_p("Señales de riesgo", h2))
     if risk:
-        story.append(_table(["Nivel", "Regla", "URL", "Evidencia"],
-                            [[r.get("nivel_riesgo"), r.get("regla_id"), r.get("url"), r.get("evidencia")] for r in risk[:20]],
-                            [40, 40, 170, A4[0] - 40 * mm - 250], styles))
+        groups = (("Posible compromiso o ataque al sitio", "ATK"), ("Zona gris (alternativa segura)", "GRY"),
+                  ("Señales clásicas grey/black hat", "RSK"))
+        for title, prefix in groups:
+            rows = [r for r in risk if str(r.get("regla_id", "")).startswith(prefix)]
+            if rows:
+                story += [_p(title, sub),
+                          _table(["Nivel", "Regla", "URL", "Evidencia"],
+                                 [[r.get("nivel_riesgo"), r.get("regla_id"), r.get("url"), r.get("evidencia")] for r in rows[:15]],
+                                 [40, 40, 170, A4[0] - 40 * mm - 250], styles)]
+                tips = {r.get("regla_id"): r.get("que_hacer") for r in rows if r.get("que_hacer")}
+                for rid, tip in sorted(tips.items())[:6]:
+                    story.append(_p(f"{rid}: {tip}", body))
+        story.append(_p("Esta herramienta no ve enlaces entrantes tóxicos, contenido copiado en otros sitios, acciones manuales ni "
+                        "avisos de seguridad de Google: revisalos en Search Console (Enlaces, Acciones manuales, Problemas de seguridad).", sub))
     else:
         story.append(_p("No se detectaron señales en la última corrida.", body))
 

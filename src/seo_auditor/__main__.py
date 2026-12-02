@@ -191,6 +191,12 @@ def audit_site(cfg: ClientConfig, ctx: Context, *, publish: bool, upload_csv: bo
             if previous.last_score is not None:
                 delta = round(score - previous.last_score, 1)
                 print(f"{pre}Puntaje anterior: {previous.last_score} (cambio: {delta:+})")
+            from .attacks import diff_signals
+            changes = diff_signals(result, previous.pages, ctx.rules, cfg.mode)
+            if changes:
+                issues.extend(changes)
+                print(f"{pre}Cambios sospechosos frente a la corrida anterior: "
+                      + ", ".join(f"{i.rule_id}" for i in changes))
             csv_link = link or ("ver artifact del workflow" if upload_csv and ctx.local is None else "ver pestaña Crawl")
             tabs = build_tabs(result, issues, run_id, csv_link=csv_link, schema=ctx.schema,
                               previous=previous, score=score, delta=delta, platforms=ctx.platforms)

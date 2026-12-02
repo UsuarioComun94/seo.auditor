@@ -278,3 +278,189 @@ rules:
     modes: [own, client]
     phase: 4
     description: "URL con impresiones en Google que el crawl no encontró: huérfana, mal enlazada o inexistente."
+
+  # ---------- Compromiso del sitio, zona gris y buenas prácticas (docs/RISK.md): solo detección ----------
+  - id: ATK-001
+    name: injected_spam_content
+    category: risk
+    severity: critical
+    hat: signal
+    modes: [own, client, competitor]
+    phase: 7
+    description: "Title, meta description o texto con términos de spam (farmacia, casino, adultos, réplicas): contenido inyectado por un hackeo."
+  - id: ATK-002
+    name: cjk_keyword_injection
+    category: risk
+    severity: high
+    hat: signal
+    modes: [own, client, competitor]
+    phase: 7
+    description: "Texto en caracteres japoneses/chinos/coreanos en un sitio que no está en esos idiomas (hackeo de palabras clave en japonés)."
+  - id: ATK-003
+    name: suspicious_outbound_redirect
+    category: risk
+    severity: high
+    hat: signal
+    modes: [own, client, competitor]
+    phase: 7
+    description: "Página que redirige (HTTP, meta refresh o script) a un dominio externo que no es de confianza conocida."
+  - id: ATK-004
+    name: search_referrer_redirect
+    category: risk
+    severity: critical
+    hat: signal
+    modes: [own, client]
+    phase: 7
+    description: "Visitas que llegan desde un buscador son redirigidas a otro sitio, o un script lo hace según document.referrer."
+  - id: ATK-005
+    name: obfuscated_script
+    category: risk
+    severity: high
+    hat: signal
+    modes: [own, client, competitor]
+    phase: 7
+    description: "Script en línea con patrones de ofuscación (eval(atob()), código empaquetado, fromCharCode largo)."
+  - id: ATK-006
+    name: hidden_external_iframe
+    category: risk
+    severity: high
+    hat: signal
+    modes: [own, client, competitor]
+    phase: 7
+    description: "Iframe oculto o de 0-2 px hacia un dominio externo: inyección de anuncios o malware."
+  - id: ATK-007
+    name: robots_blocks_everything
+    category: risk
+    severity: critical
+    hat: signal
+    modes: [own, client]
+    phase: 7
+    description: "robots.txt con Disallow: / para todos los bots: el sitio deja de rastrearse."
+  - id: ATK-008
+    name: homepage_noindex
+    category: risk
+    severity: critical
+    hat: signal
+    modes: [own, client]
+    phase: 7
+    description: "La portada tiene noindex."
+  - id: ATK-009
+    name: mass_noindex
+    category: risk
+    severity: high
+    hat: signal
+    modes: [own, client]
+    phase: 7
+    description: "30% o más de las páginas con noindex."
+  - id: ATK-010
+    name: external_canonical
+    category: risk
+    severity: high
+    hat: signal
+    modes: [own, client]
+    phase: 7
+    description: "Canonical que apunta a otro dominio: cede el posicionamiento a ese sitio."
+  - id: ATK-011
+    name: new_urls_spike
+    category: risk
+    severity: high
+    hat: signal
+    modes: [own, client]
+    phase: 7
+    description: "Muchas URLs nuevas desde la corrida anterior (páginas spam generadas tras un hackeo)."
+  - id: ATK-012
+    name: mass_title_change
+    category: risk
+    severity: high
+    hat: signal
+    modes: [own, client]
+    phase: 7
+    description: "Cambió el title de una gran parte de las páginas respecto de la corrida anterior."
+  - id: ATK-013
+    name: mass_page_loss
+    category: risk
+    severity: high
+    hat: signal
+    modes: [own, client]
+    phase: 7
+    description: "Muchas páginas que respondían 200 en la corrida anterior ahora devuelven 404 o error de servidor."
+  - id: GRY-001
+    name: keyword_stuffing
+    category: risk
+    severity: low
+    hat: signal
+    modes: [own, client, competitor]
+    phase: 7
+    description: "Title o meta description con la misma palabra repetida o una lista de keywords (zona gris: relleno de palabras clave)."
+  - id: GRY-002
+    name: affiliate_without_rel
+    category: risk
+    severity: medium
+    hat: signal
+    modes: [own, client]
+    phase: 7
+    description: "Enlaces de afiliado sin rel=sponsored o nofollow (zona gris: enlaces pagos sin calificar)."
+  - id: GRY-003
+    name: self_serving_review_schema
+    category: risk
+    severity: medium
+    hat: signal
+    modes: [own, client]
+    phase: 7
+    description: "Schema de negocio u organización con aggregateRating/review propios (reseñas propias marcadas: las directrices lo desaconsejan)."
+  - id: GRY-004
+    name: thin_content_at_scale
+    category: risk
+    severity: medium
+    hat: signal
+    modes: [own, client, competitor]
+    phase: 7
+    description: "40% o más de las páginas con menos de 100 palabras (contenido delgado a escala)."
+  - id: TECH-012
+    name: soft_404
+    category: technical
+    severity: medium
+    hat: white
+    modes: [own, client]
+    phase: 7
+    description: "Una URL inexistente responde 200 en vez de 404."
+  - id: WHT-001
+    name: missing_trust_pages
+    category: onpage
+    severity: low
+    hat: white
+    modes: [own, client]
+    phase: 7
+    description: "La portada no enlaza contacto, quiénes somos o privacidad."
+  - id: WHT-002
+    name: missing_org_schema
+    category: structured
+    severity: low
+    hat: white
+    modes: [own, client]
+    phase: 7
+    description: "La portada no tiene datos estructurados de organización o sitio."
+  - id: WHT-003
+    name: missing_html_lang
+    category: onpage
+    severity: low
+    hat: white
+    modes: [own, client]
+    phase: 7
+    description: "Más de la mitad de las páginas sin atributo lang."
+  - id: WHT-004
+    name: missing_viewport
+    category: technical
+    severity: medium
+    hat: white
+    modes: [own, client]
+    phase: 7
+    description: "Más de la mitad de las páginas sin meta viewport (indexación móvil primero)."
+  - id: WHT-005
+    name: site_on_http
+    category: technical
+    severity: high
+    hat: white
+    modes: [own, client]
+    phase: 7
+    description: "El sitio se sirve por HTTP sin HTTPS."

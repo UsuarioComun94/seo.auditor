@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import secrets
+
 from collections import deque
 from datetime import datetime, timezone
 from urllib.robotparser import RobotFileParser
@@ -23,11 +25,31 @@ MAX_EXTERNAL_CHECKS = 200
 MAX_SITEMAPS = 20
 
 
+def _blocks_everything(robots_txt: str) -> bool:
+    """True si robots.txt prohíbe todo ('Disallow: /') para el grupo de todos los bots (User-agent: *)."""
+    star, blocked = False, False
+    for raw in robots_txt.splitlines():
+        line = raw.split("#", 1)[0].strip()
+        if not line or ":" not in line:
+            continue
+        key, value = (x.strip() for x in line.split(":", 1))
+        key = key.lower()
+        if key == "user-agent":
+            star = value == "*"
+        elif star and key == "disallow" and value == "/":
+            blocked = True
+        elif star and key == "allow" and value in ("/", ""):
+            if value == "/":
+                return False
+    return blocked
+
+
 class CrawlAbort(RuntimeError):
     """El crawl no puede ni debe continuar (por ejemplo, robots.txt inaccesible en modo competitor)."""
 
 
 CLOAK_SAMPLE = 30
+REFERRER_SAMPLE = 5
 BROWSER_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
 GOOGLEBOT_UA = "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"
 
@@ -61,6 +83,7 @@ class Crawler:
         if res.status == 200 and res.text is not None:
             self.robots.parse(res.text.splitlines())
             self.robots_loaded = True
+            self.result.robots_blocks_all = _blocks_everything(res.text)
             return
         unreachable = res.status == 0 or res.status >= 500
         if unreachable and self.cfg.mode == "competitor":
@@ -172,6 +195,9 @@ class Crawler:
             rec.anchors = parsed.anchors[:300]
             rec.main_word_count = len(parsed.main_words)
             rec.main_words = frozenset(parsed.main_words[:600])
+            for attr in ("lang", "has_viewport", "script_flags", "js_redirects", "js_referrer_redirect",
+                         "hidden_iframes", "affiliate_no_rel", "cjk_ratio", "spam_words"):
+                setattr(rec, attr, getattr(parsed, attr))
             if parsed.refresh_url:
                 rec.redirect_to, rec.redirect_kind = parsed.refresh_url, "meta"
         return rec
@@ -184,6 +210,11 @@ class Crawler:
         max_urls = self.cfg.crawl.max_urls
 
         self._load_robots()
+        if r.robots_blocks_all and respect and self.cfg.mode in ("own", "client"):
+            # Un "Disallow: /" en tu propio sitio es justo lo que hay que ver (error, sitio de pruebas o sabotaje):
+            # si se respetara, la auditoría no vería nada y daría un puntaje engañoso. Solo en sitios propios o autorizados.
+            respect = False
+            r.notes.append("robots.txt bloquea todo el sitio a todos los bots; se rastreó igual porque es un sitio propio o autorizado")
         sitemap_urls = self._read_sitemaps()
         r.sitemap_urls = sitemap_urls
         sitemap_set = set(sitemap_urls)
@@ -237,10 +268,44 @@ class Crawler:
                            + (f" ({self.render_failures} fallaron y usaron el HTML crudo)" if self.render_failures else ""))
         if self.cfg.crawl.compare_googlebot_ua and self.cfg.mode in ("own", "client"):
             self._compare_user_agents()
+        if not r.pages:
+            r.notes.append("no se rastreó ninguna página: el sitio no respondió o robots.txt lo bloquea")
+        if self.cfg.mode in ("own", "client"):
+            self._probe_soft_404()
+            self._probe_search_referrer()
         if self.cfg.mode != "competitor":
             self._check_externals()
         r.finished_at = _now()
         return r
+
+    # ---------- sondeos de sitios propios o autorizados ----------
+    def _probe_soft_404(self) -> None:
+        """Pide una URL que no existe: un sitio sano responde 404. Con 200 hay 'soft 404' (o un sitio que genera páginas)."""
+        if self.result.platform in JS_RENDERED_PLATFORMS:
+            return                       # las apps de una sola página responden 200 a todo: no es un hallazgo útil
+        url = f"{self.scope.origin}/seo-auditor-prueba-{secrets.token_hex(6)}"
+        res = self.fetcher.get(url)
+        if res.status:
+            self.result.soft404 = {"url": url, "status": res.status, "html": bool(res.text and "html" in
+                                   (res.headers.get("content-type", "") or "").lower())}
+
+    def _probe_search_referrer(self) -> None:
+        """Visitas que llegan desde un buscador: ¿se las redirige a otro sitio? (hack de redirección condicional).
+
+        Solo en sitios propios o autorizados. Se manda un Referer de buscador con un user-agent de navegador;
+        NO se falsifica Googlebot. Sin seguir redirecciones: se mira a dónde apunta la respuesta.
+        """
+        sample = [p for p in self.result.pages.values() if p.indexable][:REFERRER_SAMPLE]
+        for rec in sample:
+            normal = self.fetcher.get(rec.url, read_body=False, headers={"User-Agent": BROWSER_UA})
+            from_search = self.fetcher.get(rec.url, read_body=False, headers={
+                "User-Agent": BROWSER_UA, "Referer": "https://www.google.com/"})
+            loc = from_search.headers.get("location", "") if 300 <= from_search.status < 400 else ""
+            base = normal.headers.get("location", "") if 300 <= normal.status < 400 else ""
+            if loc and loc != base:
+                self.result.referrer_probe.append({"url": rec.url, "status": from_search.status,
+                                                   "location": resolve(rec.url, loc) or loc})
+        self.result.notes.append(f"redirección por origen: se probaron {len(sample)} páginas con visita desde buscador")
 
     # ---------- cloaking: usuario frente a Googlebot (solo own/client) ----------
     def _compare_user_agents(self) -> None:

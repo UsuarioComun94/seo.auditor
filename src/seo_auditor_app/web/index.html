@@ -389,9 +389,7 @@ function renderSite(){
   // rendimiento por URL
   m.append(perfTable(wb));
   // riesgo y GSC
-  const g2=el("div",{class:"grid two section"});
-  g2.append(riskCard(wb),gscCard(wb));
-  m.append(g2);
+  m.append(el("div",{class:"section"},riskCard(wb)),el("div",{class:"section"},gscCard(wb)));
   // crawl
   m.append(crawlCard(wb,st));
 }
@@ -565,14 +563,32 @@ function perfTable(wb){
   c.append(el("div",{class:"tablewrap"},el("table",{},el("thead",{},el("tr",{},el("th",{text:"URL"}),...["Puntaje","LCP","TBT","CLS"].map(h=>el("th",{class:"num",text:h})))),body)));
   return c;
 }
+function capPerRule(rows,n){
+  const out=[],seen={};
+  rows.forEach(r=>{const k=r.regla_id;seen[k]=(seen[k]||0)+1;if(seen[k]<=n)out.push(r);});
+  Object.keys(seen).forEach(k=>{if(seen[k]>n)out.push({regla_id:k,more:seen[k]-n});});
+  return out;
+}
 function riskCard(wb){
   const c=card("",el("h2",{text:"Señales de riesgo"}),el("div",{class:"sub",text:"Prácticas que Google puede penalizar (solo se detectan, nunca se ejecutan)."}));
   const R=wb&&wb.Riesgo;
   if(!R){c.append(el("div",{class:"empty",text:"Sin datos de esta sección."}));return c;}
   if(!R.rows.length){c.append(el("div",{class:"empty"},el("b",{class:"up",text:"✓ Sin señales detectadas "}),"en la última corrida."));return c;}
-  const ul=el("div",{class:"tablewrap"},el("table",{},el("thead",{},el("tr",{},...["Nivel","Regla","URL","Evidencia"].map(h=>el("th",{text:h})))),
-    el("tbody",{},...R.rows.slice(0,30).map(r=>el("tr",{},el("td",{text:r.nivel_riesgo}),el("td",{text:r.regla_id}),el("td",{class:"url",title:r.url,text:r.url}),el("td",{text:r.evidencia}))))));
-  c.append(ul);return c;
+  const groups=[["ATK","Posible compromiso o ataque al sitio","Patrones de hackeo o sabotaje: actuá primero en estos."],
+    ["GRY","Zona gris","Prácticas que Google puede mirar mal. Cada una trae la alternativa segura."],
+    ["RSK","Señales clásicas grey/black hat","Texto o enlaces ocultos, cloaking, spam y páginas clonadas."]];
+  groups.forEach(([pre,title,sub])=>{
+    const rows=R.rows.filter(r=>String(r.regla_id||"").startsWith(pre));
+    if(!rows.length)return;
+    c.append(el("h3",{style:"margin:16px 0 2px;font-size:14px",text:title+" ("+rows.length+")"}),el("div",{class:"sub",text:sub}));
+    const tips=new Map();rows.forEach(r=>{if(r.que_hacer&&!tips.has(r.regla_id))tips.set(r.regla_id,r);});
+    c.append(el("div",{class:"tablewrap"},el("table",{},el("thead",{},el("tr",{},...["Nivel","Regla","URL","Evidencia"].map(h=>el("th",{text:h})))),
+      el("tbody",{},...capPerRule(rows,6).map(r=>r.more?el("tr",{},el("td",{}),el("td",{text:r.regla_id}),el("td",{class:"url",text:"…y "+r.more+" páginas más con la misma señal"}),el("td",{})):el("tr",{},el("td",{text:r.nivel_riesgo}),el("td",{text:r.regla_id}),el("td",{class:"url",title:r.url,text:r.url}),el("td",{text:r.evidencia})))))));
+    tips.forEach((r,id)=>{const a=el("a",{href:r.referencia_politica||"#",target:"_blank",rel:"noopener noreferrer",text:" Política de Google"});
+      c.append(el("div",{class:"sub",style:"margin-top:6px"},el("b",{text:id+": "}),r.que_hacer,a));});
+  });
+  c.append(el("div",{class:"sub",style:"margin-top:14px"},"Límite: desde un rastreo público no se ven enlaces entrantes tóxicos, contenido copiado en otros sitios, acciones manuales ni avisos de seguridad de Google. Revisalos en Search Console (Enlaces, Acciones manuales, Problemas de seguridad)."));
+  return c;
 }
 function gscCard(wb){
   const c=card("",el("h2",{text:"Search Console"}),el("div",{class:"sub",text:"Búsquedas y páginas reales según Google."}));

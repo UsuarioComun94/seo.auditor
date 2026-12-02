@@ -8,6 +8,7 @@ from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 
+from .attacks import POLICY, POLICY_BY_RULE
 from .checks import RECOMMENDATIONS
 from .models import CrawlResult, Issue
 from .platform import limit_for, platform_label
@@ -108,11 +109,12 @@ def build_tabs(result: CrawlResult, issues: list[Issue], run_id: str, csv_link: 
     # respuesta de PageSpeed o Search Console faltan sus datos. En esos casos se conserva como recurrente.
     unmeasured = tuple(p for p, status in (("PERF-", result.perf_status), ("GSC-", result.gsc_status))
                        if status != "ok")
+    nothing_crawled = not result.pages
     current_keys = {key for _, key, _, _ in annotated}
     for prev in resolved_rows(current_keys, previous):
         row = dict(prev)
         row["run_id"] = run_id
-        if result.truncated or str(row.get("regla_id", "")).startswith(unmeasured):
+        if result.truncated or nothing_crawled or str(row.get("regla_id", "")).startswith(unmeasured):
             row["estado"] = "recurrente"
         else:
             row["estado"] = "resuelto"
@@ -122,6 +124,8 @@ def build_tabs(result: CrawlResult, issues: list[Issue], run_id: str, csv_link: 
     risk_rows = [
         _row(cols["Riesgo"], {
             "run_id": run_id, "regla_id": i.rule_id, "nivel_riesgo": i.severity, "url": i.url, "evidencia": i.detail,
+            "referencia_politica": POLICY.get(POLICY_BY_RULE.get(i.rule_id, "spam"), POLICY["spam"]),
+            "que_hacer": RECOMMENDATIONS.get(i.rule_id, ""),
         })
         for i in risk[:MAX_ISSUE_ROWS_IN_SHEET]
     ]

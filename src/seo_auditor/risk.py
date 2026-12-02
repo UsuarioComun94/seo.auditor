@@ -22,7 +22,9 @@ HIDDEN_MIN_REPEAT = 0.4          # 1 - únicas/total: relleno de keywords repite
 HIDDEN_EXT_LINKS_MIN = 3
 SAFE_HOSTS = ("facebook.com", "instagram.com", "twitter.com", "x.com", "linkedin.com", "youtube.com",
               "youtu.be", "tiktok.com", "wa.me", "whatsapp.com", "pinterest.com", "google.com", "goo.gl",
-              "maps.app.goo.gl", "t.me", "github.com", "spotify.com", "apple.com")
+              "maps.app.goo.gl", "t.me", "github.com", "spotify.com", "apple.com", "googletagmanager.com", "doubleclick.net",
+              "google-analytics.com", "gstatic.com", "googleapis.com", "vimeo.com", "bing.com", "microsoft.com",
+              "wikipedia.org", "mercadolibre.com.ar", "mercadopago.com.ar", "mercadopago.com")
 # --- RSK-003
 CLOAK_MIN_WORDS = 30
 CLOAK_MAX_SIMILARITY = 0.5

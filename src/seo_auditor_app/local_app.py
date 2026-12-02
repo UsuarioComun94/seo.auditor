@@ -216,6 +216,8 @@ def make_handler(ws: LocalWorkspace, runner: Runner, token: str, port: int, jobs
                     return
                 html = (WEB / "index.html").read_text(encoding="utf-8").replace("__TOKEN__", token)
                 return self._send(200, html.encode("utf-8"), "text/html")
+            if url.path == "/favicon.ico":                  # sin ícono: evita un 403 en la consola
+                return self._send(204, b"", "image/x-icon")
             if url.path == "/api/ping":                      # sin token: solo dice qué app y versión es
                 if not self._guard(False):
                     return

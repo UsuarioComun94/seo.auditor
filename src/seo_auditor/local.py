@@ -112,7 +112,8 @@ class LocalStore:
         from .state import parse_previous
         book = self.ws.read_book(self.site)
         return parse_previous(self._rows(book, "Issues"), self._rows(book, "Historico"), domain,
-                              self.tabs["Issues"]["columns"], self.tabs["Historico"]["columns"])
+                              self.tabs["Issues"]["columns"], self.tabs["Historico"]["columns"],
+                              self._rows(book, "Crawl"), self.tabs["Crawl"]["columns"])
 
     def write_all(self, tabs: dict[str, list[list]]) -> None:
         book = self.ws.read_book(self.site)

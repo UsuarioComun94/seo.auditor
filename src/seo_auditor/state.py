@@ -21,6 +21,7 @@ def issue_key(rule_id: str, url: str, target: str = "") -> str:
 class PreviousState:
     rows: dict[str, dict] = field(default_factory=dict)   # issue_key -> fila previa (columna -> valor)
     last_score: float | None = None
+    pages: dict[str, dict] = field(default_factory=dict)  # url -> fila de la pestaña Crawl de la corrida anterior
 
 
 def _to_float(value) -> float | None:
@@ -36,8 +37,13 @@ def _as_row(columns: list[str], raw: list) -> dict:
 
 
 def parse_previous(issue_values: list[list], history_values: list[list], domain: str,
-                   issue_cols: list[str], history_cols: list[str]) -> PreviousState:
+                   issue_cols: list[str], history_cols: list[str],
+                   crawl_values: list[list] | None = None, crawl_cols: list[str] | None = None) -> PreviousState:
     state = PreviousState()
+    for raw in crawl_values or []:
+        row = _as_row(crawl_cols or [], raw)
+        if row.get("url"):
+            state.pages[str(row["url"])] = row
     for raw in issue_values:
         row = _as_row(issue_cols, raw)
         key = str(row.get("issue_key", "")).strip()
