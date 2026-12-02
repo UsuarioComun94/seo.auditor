@@ -416,11 +416,31 @@ def make_handler(ws: LocalWorkspace, runner: Runner, token: str, port: int, jobs
     return H
 
 
+_CONN_LOCK = threading.Lock()   # la prueba escribe conexiones.json mientras el panel lo lee: en Windows eso daría PermissionError
+
+
+def _conexiones(ws: LocalWorkspace) -> dict:
+    with _CONN_LOCK:
+        try:
+            data = _read_json(ws.root / "conexiones.json", {})
+        except Exception:  # noqa: BLE001 - un archivo roto nunca debe tumbar el panel
+            return {}
+        return data if isinstance(data, dict) else {}
+
+
+def _update_conexiones(ws: LocalWorkspace, fn) -> None:
+    with _CONN_LOCK:
+        try:
+            data = _read_json(ws.root / "conexiones.json", {})
+        except Exception:  # noqa: BLE001
+            data = {}
+        data = data if isinstance(data, dict) else {}
+        if fn(data) is not False:
+            _write_json(ws.root / "conexiones.json", data)
+
+
 def _forget_test(ws: LocalWorkspace, which: str) -> None:
-    path = ws.root / "conexiones.json"
-    data = _read_json(path, {})
-    if data.pop(which, None) is not None:
-        _write_json(path, data)
+    _update_conexiones(ws, lambda d: d.pop(which, None) is not None)
 
 
 def _test_connection(ws: LocalWorkspace, which: str) -> tuple[bool, str]:
@@ -447,10 +467,8 @@ def _test_connection(ws: LocalWorkspace, which: str) -> tuple[bool, str]:
                    if sites else "Conectado, pero esta cuenta de Google no tiene propiedades en Search Console.")
     except BaseException as exc:  # noqa: BLE001
         ok, msg = False, str(exc) or type(exc).__name__
-    path = ws.root / "conexiones.json"
-    data = _read_json(path, {})
-    data[which] = {"ok": ok, "msg": msg[:400], "fecha": dt.datetime.now().strftime("%Y-%m-%d %H:%M")}
-    _write_json(path, data)
+    _update_conexiones(ws, lambda d: d.__setitem__(which, {"ok": ok, "msg": msg[:400],
+                                                            "fecha": dt.datetime.now().strftime("%Y-%m-%d %H:%M")}))
     return ok, msg
 
 
@@ -459,7 +477,7 @@ def _settings(ws: LocalWorkspace) -> dict:
     return {"programacion": _read_json(ws.root / "programacion.json", {"enabled": False}),
             "navegador": browser.installed(ws.root), "navegador_usado": browser.available(ws.root), "google": TokenStore(ws.root).load() is not None,
             "psi": (ws.root / "pagespeed.key").exists(), "dias": scheduler.DAYS,
-            "conexiones": _read_json(ws.root / "conexiones.json", {})}
+            "conexiones": _conexiones(ws)}
 
 
 def _read_clientes(ws: LocalWorkspace) -> list[dict]:

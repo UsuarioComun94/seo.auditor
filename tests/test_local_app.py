@@ -159,3 +159,32 @@ def test_connections_test_psi_and_google(app, monkeypatch):
     assert g["ok"] and "sc-domain:a.com" in g["msg"] and "REFRESH-TOKEN-X" not in json.dumps(j) and "SECRETO" not in json.dumps(j)
     assert call(srv, token, "/api/google/disconnect", {})[0] == 200
     assert "google" not in json.loads(call(srv, token, "/api/tasks")[1])["ajustes"]["conexiones"]
+
+
+def test_conexiones_file_concurrent_read_write_never_raises(tmp_path):
+    import threading
+    from seo_auditor.local import LocalWorkspace
+    from seo_auditor_app import local_app
+    ws = LocalWorkspace(tmp_path / "SEO")
+    ws.init()
+    errors = []
+
+    def writer():
+        for i in range(150):
+            try:
+                local_app._update_conexiones(ws, lambda d, i=i: d.__setitem__("psi", {"ok": True, "msg": str(i), "fecha": "x"}))
+            except Exception as exc:  # noqa: BLE001
+                errors.append(exc)
+
+    def reader():
+        for _ in range(300):
+            try:
+                assert isinstance(local_app._conexiones(ws), dict)
+            except Exception as exc:  # noqa: BLE001
+                errors.append(exc)
+    ts = [threading.Thread(target=writer)] + [threading.Thread(target=reader) for _ in range(3)]
+    [t.start() for t in ts]
+    [t.join() for t in ts]
+    assert not errors
+    (ws.root / "conexiones.json").write_text("{roto", encoding="utf-8")
+    assert local_app._conexiones(ws) == {}                      # archivo dañado: el panel sigue andando
