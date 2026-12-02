@@ -20,8 +20,11 @@ jobs:
       - run: pip install -e .
       - name: Chromium para renderizar JavaScript
         run: python -m playwright install --with-deps chromium
-      - name: Auditar los sitios de validacion/sitios.csv
-        run: python scripts/validacion.py "$RUNNER_TEMP/SEO Auditor" validacion/sitios.csv | tee resumen.md
+      - name: Auditar los sitios de validacion/sitios.txt
+        shell: bash
+        run: |
+          set -o pipefail
+          python scripts/validacion.py "$RUNNER_TEMP/SEO Auditor" validacion/sitios.txt | tee resumen.md
       - name: Resumen en la pestaña del run
         if: always()
         run: cat resumen.md >> "$GITHUB_STEP_SUMMARY" || true

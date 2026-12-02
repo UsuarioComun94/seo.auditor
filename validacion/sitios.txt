@@ -1,0 +1,4 @@
+nombre,dominio,modo,autorizado,max_urls,delay_seconds,render_js,comparar_googlebot,robots_url,search_console,pagespeed,activo,notas
+VicSolutions,https://vicsolutions.us/,own,,300,0.5,,TRUE,,,FALSE,TRUE,sitio propio
+JuanPonzio,https://sites.google.com/view/juanponzio/home,own,,60,1,TRUE,,,,FALSE,TRUE,sitio propio (Google Sites)
+TakeAway,https://www.takeaway.es/,competitor,,40,2,,,,,FALSE,TRUE,competencia: robots respetado y ritmo lento
