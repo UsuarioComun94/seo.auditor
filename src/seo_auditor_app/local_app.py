@@ -313,6 +313,7 @@ def make_handler(ws: LocalWorkspace, runner: Runner, token: str, port: int, jobs
                     from seo_auditor.gsc_oauth import TokenStore, authorize
                     rt = authorize(cid, sec, webbrowser.open)
                     TokenStore(ws.root).save(cid, sec, rt)
+                    _forget_test(ws, "google")
                     return True, "Google conectado."
                 if not jobs.start("google", connect):
                     return self._json(409, {"error": "Ya hay una conexión en curso."})
@@ -320,7 +321,16 @@ def make_handler(ws: LocalWorkspace, runner: Runner, token: str, port: int, jobs
             if path == "/api/google/disconnect":
                 from seo_auditor.gsc_oauth import TokenStore
                 TokenStore(ws.root).delete()
+                _forget_test(ws, "google")
                 return self._json(200, {"ok": True})
+            if path == "/api/connections/test":
+                which = str(data.get("which", ""))
+                if which not in ("psi", "google"):
+                    return self._json(400, {"error": "conexión desconocida"})
+                apply_env(ws)
+                if not jobs.start(f"prueba {which}", lambda: _test_connection(ws, which)):
+                    return self._json(409, {"error": "Ya se está probando."})
+                return self._json(200, {"started": True})
             if path == "/api/pdf":
                 name = self._known(data.get("name", ""))
                 if not name:
@@ -368,6 +378,8 @@ def make_handler(ws: LocalWorkspace, runner: Runner, token: str, port: int, jobs
                 else:
                     path.unlink(missing_ok=True)
                     os.environ.pop("PSI_API_KEY", None)
+            if "psi_key" in d:
+                _forget_test(ws, "psi")
             self._json(200, {"ok": True, "ajustes": _settings(ws)})
 
         def _save_site(self, d: dict) -> None:
@@ -404,11 +416,50 @@ def make_handler(ws: LocalWorkspace, runner: Runner, token: str, port: int, jobs
     return H
 
 
+def _forget_test(ws: LocalWorkspace, which: str) -> None:
+    path = ws.root / "conexiones.json"
+    data = _read_json(path, {})
+    if data.pop(which, None) is not None:
+        _write_json(path, data)
+
+
+def _test_connection(ws: LocalWorkspace, which: str) -> tuple[bool, str]:
+    """Prueba real contra Google. Guarda el resultado (sin secretos) para mostrarlo en Conexiones."""
+    import datetime as dt
+    try:
+        if which == "psi":
+            from seo_auditor.pagespeed import PsiClient
+            key = (ws.root / "pagespeed.key").read_text(encoding="utf-8").strip() if (ws.root / "pagespeed.key").exists() else ""
+            if not key:
+                raise RuntimeError("No hay clave guardada.")
+            PsiClient(key, timeout=90, retries=0).lab("https://example.com/")
+            ok, msg = True, "La clave funciona: PageSpeed respondió."
+        else:
+            from seo_auditor.gsc_oauth import ApiError, OAuthError, RestGscService, TokenStore
+            try:
+                sites = RestGscService(TokenStore(ws.root)).list_sites()
+            except ApiError as exc:
+                raise RuntimeError(f"Search Console respondió {exc.resp.status}") from None
+            except OAuthError as exc:
+                raise RuntimeError(str(exc)) from None
+            ok = True
+            msg = ("Conectado. Propiedades a las que tenés acceso: " + ", ".join(sites[:8]) + (" …" if len(sites) > 8 else "")
+                   if sites else "Conectado, pero esta cuenta de Google no tiene propiedades en Search Console.")
+    except BaseException as exc:  # noqa: BLE001
+        ok, msg = False, str(exc) or type(exc).__name__
+    path = ws.root / "conexiones.json"
+    data = _read_json(path, {})
+    data[which] = {"ok": ok, "msg": msg[:400], "fecha": dt.datetime.now().strftime("%Y-%m-%d %H:%M")}
+    _write_json(path, data)
+    return ok, msg
+
+
 def _settings(ws: LocalWorkspace) -> dict:
     from seo_auditor.gsc_oauth import TokenStore
     return {"programacion": _read_json(ws.root / "programacion.json", {"enabled": False}),
             "navegador": browser.installed(ws.root), "navegador_usado": browser.available(ws.root), "google": TokenStore(ws.root).load() is not None,
-            "psi": (ws.root / "pagespeed.key").exists(), "dias": scheduler.DAYS}
+            "psi": (ws.root / "pagespeed.key").exists(), "dias": scheduler.DAYS,
+            "conexiones": _read_json(ws.root / "conexiones.json", {})}
 
 
 def _read_clientes(ws: LocalWorkspace) -> list[dict]:

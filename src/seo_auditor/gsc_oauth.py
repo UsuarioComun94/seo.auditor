@@ -155,6 +155,13 @@ class RestGscService:
         self._tok, self._exp = body["access_token"], time.time() + float(body.get("expires_in", 3000))
         return self._tok
 
+    def list_sites(self) -> list[str]:
+        """Propiedades de Search Console a las que tiene acceso la cuenta conectada."""
+        r = self.sess.get(f"{self.api}/sites", headers={"Authorization": f"Bearer {self._access()}"}, timeout=30)
+        if r.status_code != 200:
+            raise ApiError(r.status_code)
+        return [s["siteUrl"] for s in (r.json().get("siteEntry") or []) if s.get("siteUrl")]
+
     def searchanalytics(self):
         outer = self
 

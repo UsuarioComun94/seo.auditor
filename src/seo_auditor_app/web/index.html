@@ -116,6 +116,7 @@ input[type=search],select{font:inherit;font-size:13px;padding:6px 10px;border:1p
     <button class="btn" id="pdf" type="button">Descargar PDF</button>
     <button class="btn" id="addSite" type="button">+ Sitio</button>
     <button class="btn" id="refresh" type="button">Actualizar</button>
+    <button class="btn" id="conns" type="button">Conexiones</button>
     <button class="btn" id="settings" type="button">Ajustes</button>
   </div>
   <div id="updBanner"></div>
@@ -139,15 +140,28 @@ input[type=search],select{font:inherit;font-size:13px;padding:6px 10px;border:1p
         <button class="btn" id="updCheck" type="button">Buscar actualizaciones</button>
         <button class="btn" id="updApply" type="button" hidden>Instalar y reiniciar</button>
         <label class="sub"><input type="checkbox" id="updAuto"> Buscar al abrir</label></div></section>
-    <section><h2 style="font-size:14px">Velocidad (PageSpeed)</h2>
-      <div class="sub" id="psiTxt"></div>
-      <div style="display:flex;gap:8px;margin-top:8px"><input id="psiKey" type="password" placeholder="Clave de la API de PageSpeed" style="flex:1" autocomplete="off"><button class="btn" id="psiSave" type="button">Guardar</button></div></section>
-    <section><h2 style="font-size:14px">Search Console (tu cuenta de Google)</h2>
-      <div class="sub" id="gTxt"></div>
-      <div style="display:grid;gap:8px;margin-top:8px"><input id="gId" placeholder="ID de cliente de Google (OAuth, app de escritorio)"><input id="gSec" type="password" placeholder="Secreto del cliente (si Google te dio uno)" autocomplete="off">
-      <div style="display:flex;gap:8px"><button class="btn" id="gOn" type="button">Conectar</button><button class="btn" id="gOff" type="button">Desconectar</button></div></div></section>
     <div id="setMsg" class="sub" role="status"></div>
     <div style="text-align:right"><button class="btn" id="setClose" type="button">Cerrar</button></div>
+  </div></dialog>
+  <dialog id="connDlg"><div style="display:grid;gap:14px;width:min(92vw,520px)">
+    <h2>Conexiones</h2>
+    <div class="sub">Todo funciona sin cuentas. Estas conexiones son opcionales y gratis: suman datos de Google. Las claves se guardan solo en tu computadora (carpeta SEO Auditor), nunca se muestran de nuevo ni se envían a otro lugar que no sea Google.</div>
+    <section id="cPsi"><h2 style="font-size:14px">PageSpeed (velocidad real) <span class="tag" id="cPsiTag"></span></h2>
+      <div class="sub">Qué suma: puntaje de velocidad, LCP/CLS/INP de páginas clave y datos de usuarios reales (CrUX). Sin clave Google limita mucho las mediciones.</div>
+      <details><summary class="sub">Cómo conseguirla</summary><ol class="sub"><li>Entrá a Google Cloud Console y creá un proyecto.</li><li>Habilitá «PageSpeed Insights API».</li><li>Credenciales → Crear credencial → Clave de API, y pegala acá.</li></ol></details>
+      <div class="sub" id="cPsiTxt"></div>
+      <div style="display:flex;gap:8px;margin-top:8px"><input id="psiKey" type="password" placeholder="Clave de la API de PageSpeed" style="flex:1" autocomplete="off"><button class="btn" id="psiSave" type="button">Guardar</button></div>
+      <div style="display:flex;gap:8px;margin-top:8px"><button class="btn" id="psiTest" type="button">Probar</button><button class="btn" id="psiDel" type="button">Quitar</button></div></section>
+    <section id="cGsc"><h2 style="font-size:14px">Search Console (tu cuenta de Google) <span class="tag" id="cGscTag"></span></h2>
+      <div class="sub">Qué suma: clics, impresiones, posición y consultas reales (incluye tráfico desde IA de Google). Solo permiso de lectura y solo de sitios donde ya sos usuario.</div>
+      <details><summary class="sub">Cómo conectarla</summary><ol class="sub"><li>En Google Cloud Console habilitá «Search Console API».</li><li>Credenciales → ID de cliente de OAuth → tipo «Aplicación de escritorio».</li><li>Pegá el ID (y el secreto si te lo dan), tocá Conectar y aceptá en el navegador.</li><li>Al agregar o editar un sitio, escribí su propiedad (por ejemplo sc-domain:ejemplo.com).</li></ol></details>
+      <div class="sub" id="cGscTxt"></div>
+      <div style="display:grid;gap:8px;margin-top:8px"><input id="gId" placeholder="ID de cliente de Google (OAuth, app de escritorio)"><input id="gSec" type="password" placeholder="Secreto del cliente (si Google te dio uno)" autocomplete="off">
+      <div style="display:flex;gap:8px"><button class="btn" id="gOn" type="button">Conectar</button><button class="btn" id="gTest" type="button">Probar</button><button class="btn" id="gOff" type="button">Desconectar</button></div></div></section>
+    <section><h2 style="font-size:14px">Lo que esta app no hace</h2>
+      <div class="sub">No inicia sesión en sitios ajenos ni audita páginas detrás de un login: ve el sitio como lo ve Google, de forma pública. Google Sheets y las cuentas de servicio solo se usan en el modo GitHub Actions y se guardan en los Secrets del repositorio, no acá.</div></section>
+    <div id="connMsg" class="sub" role="status"></div>
+    <div style="text-align:right"><button class="btn" id="connClose" type="button">Cerrar</button></div>
   </div></dialog>
   <dialog id="siteDlg"><form id="siteForm" method="dialog" style="display:grid;gap:10px;min-width:min(86vw,360px)">
     <h2>Agregar o editar un sitio</h2>
@@ -663,9 +677,20 @@ function fillSettings(){
   const u=S.upd||{};
   $("#verTxt").textContent="Versión "+(u.version_actual||S.ver||"")+(u.available?" · disponible "+u.version:(u.checked?" · estás al día":""))+(u.motivo?" · "+u.motivo:"");
   $("#updApply").hidden=!(u.available&&u.instalada);$("#updAuto").checked=u.auto!==false;
-  $("#psiTxt").textContent=a.psi?"Hay una clave guardada en tu computadora.":"Sin clave, Google limita mucho las mediciones. Es gratis en Google Cloud.";
-  $("#gTxt").textContent=a.google?"Conectado: se leen clics e impresiones de las propiedades que pongas en cada sitio.":"Sin conectar. Pasos en docs/APP.md (crear el ID de cliente de Google).";
-  $("#gOff").hidden=!a.google;
+  fillConns();
+}
+function connState(tag,txt,have,test,off,on){
+  const t=test||null;
+  const label=!have?"Sin conectar":(t&&!t.ok?"Falló la prueba":(t?"Funciona":"Guardada, sin probar"));
+  tag.textContent=label;tag.className="tag "+(!have?"low":(t&&!t.ok?"critical":""));
+  tag.style.color=!have?"var(--muted)":(t&&!t.ok?"var(--bad)":(t?"var(--good)":"var(--muted)"));
+  txt.textContent=!have?off:(t?(t.ok?"✓ ":"✗ ")+t.msg+" ("+t.fecha+")":on);
+}
+function fillConns(){
+  const a=S.aj||{},c=a.conexiones||{};
+  connState($("#cPsiTag"),$("#cPsiTxt"),a.psi,c.psi,"Sin clave guardada.","Hay una clave guardada en tu computadora. Tocá Probar para confirmar que funciona.");
+  connState($("#cGscTag"),$("#cGscTxt"),a.google,c.google,"Sin conectar.","Conectado. Tocá Probar para ver a qué propiedades tenés acceso.");
+  $("#psiTest").hidden=$("#psiDel").hidden=!a.psi;$("#gTest").hidden=$("#gOff").hidden=!a.google;
 }
 async function pollTasks(){
   for(;;){
@@ -674,6 +699,7 @@ async function pollTasks(){
     const t=Object.entries(j.tareas||{});
     const run=t.some(([k,v])=>v.running);
     $("#setMsg").textContent=t.map(([k,v])=>(v.running?"Trabajando en "+k+"…":(v.ok?"✓ ":"✗ ")+v.msg)).join("  ");
+    $("#connMsg").textContent=t.filter(([k])=>k==="google"||k.startsWith("prueba ")&&k!=="prueba del navegador").map(([k,v])=>(v.running?"Trabajando en "+k+"…":(v.ok?"✓ ":"✗ ")+v.msg)).join("  ");
     if(!run)return;
     await new Promise(r=>setTimeout(r,2000));
   }
@@ -690,9 +716,14 @@ $("#updApply").addEventListener("click",applyUpd);
 $("#updAuto").addEventListener("change",async e=>{try{await api("/api/settings",{update_check:e.target.checked});}catch(x){$("#setMsg").textContent=x.message;}});
 $("#jsTest").addEventListener("click",async()=>{try{await api("/api/browser/test",{});$("#setMsg").textContent="Probando el navegador…";pollTasks();}catch(e){$("#setMsg").textContent=e.message;}});
 $("#jsInstall").addEventListener("click",async()=>{try{await api("/api/browser/install",{});$("#setMsg").textContent="Descargando el navegador…";pollTasks();}catch(e){$("#setMsg").textContent=e.message;}});
-$("#psiSave").addEventListener("click",async()=>{try{const j=await api("/api/settings",{psi_key:$("#psiKey").value});$("#psiKey").value="";S.aj=j.ajustes;fillSettings();$("#setMsg").textContent="Guardado.";}catch(e){$("#setMsg").textContent=e.message;}});
-$("#gOn").addEventListener("click",async()=>{try{await api("/api/google/connect",{client_id:$("#gId").value,client_secret:$("#gSec").value});$("#setMsg").textContent="Se abrió el navegador: aceptá el permiso de lectura.";pollTasks();}catch(e){$("#setMsg").textContent=e.message;}});
-$("#gOff").addEventListener("click",async()=>{await api("/api/google/disconnect",{});const j=await api("/api/tasks");S.aj=j.ajustes;fillSettings();$("#setMsg").textContent="Desconectado.";});
+$("#psiSave").addEventListener("click",async()=>{try{const j=await api("/api/settings",{psi_key:$("#psiKey").value});$("#psiKey").value="";S.aj=j.ajustes;fillSettings();$("#connMsg").textContent="Guardado. Tocá Probar para confirmar que funciona.";}catch(e){$("#connMsg").textContent=e.message;}});
+$("#gOn").addEventListener("click",async()=>{try{await api("/api/google/connect",{client_id:$("#gId").value,client_secret:$("#gSec").value});$("#connMsg").textContent="Se abrió el navegador: aceptá el permiso de lectura.";pollTasks();}catch(e){$("#connMsg").textContent=e.message;}});
+$("#gOff").addEventListener("click",async()=>{await api("/api/google/disconnect",{});const j=await api("/api/tasks");S.aj=j.ajustes;fillSettings();$("#connMsg").textContent="Desconectado.";});
+$("#psiDel").addEventListener("click",async()=>{try{const j=await api("/api/settings",{psi_key:""});S.aj=j.ajustes;fillSettings();$("#connMsg").textContent="Clave quitada.";}catch(e){$("#connMsg").textContent=e.message;}});
+async function testConn(which){try{await api("/api/connections/test",{which});$("#connMsg").textContent="Probando…";pollTasks();}catch(e){$("#connMsg").textContent=e.message;}}
+$("#psiTest").addEventListener("click",()=>testConn("psi"));$("#gTest").addEventListener("click",()=>testConn("google"));
+$("#conns").addEventListener("click",()=>{fillSettings();$("#connMsg").textContent="";$("#connDlg").showModal();});
+$("#connClose").addEventListener("click",()=>$("#connDlg").close());
 
 /* ---------- Arranque ---------- */
 $("#refresh").addEventListener("click",loadLive);

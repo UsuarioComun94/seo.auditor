@@ -115,3 +115,47 @@ def test_settings_schedule_psi_google_and_scheduled_run(app, monkeypatch, fixtur
     assert "===" in (ws.root / "registro.log").read_text() and notes
     state = json.loads(call(srv, token, "/api/state")[1])
     assert state["alertas"]["Uno"]["nivel"] in ("igual", "mejor", "atencion")
+
+
+def _wait_job(srv, token, name, tries=100):
+    import time
+    for _ in range(tries):
+        j = json.loads(call(srv, token, "/api/tasks")[1])
+        if name in j["tareas"] and not j["tareas"][name]["running"]:
+            return j
+        time.sleep(0.05)
+    raise AssertionError("la tarea no terminó")
+
+
+def test_connections_test_psi_and_google(app, monkeypatch):
+    from seo_auditor import pagespeed
+    from seo_auditor.gsc_oauth import RestGscService, TokenStore
+    srv, token, ws = app
+    assert call(srv, token, "/api/connections/test", {"which": "otra"})[0] == 400
+    # PageSpeed sin clave: falla con motivo legible y queda registrado
+    assert call(srv, token, "/api/connections/test", {"which": "psi"})[0] == 200
+    j = _wait_job(srv, token, "prueba psi")
+    assert j["ajustes"]["conexiones"]["psi"]["ok"] is False and "clave" in j["ajustes"]["conexiones"]["psi"]["msg"]
+    # con clave y respuesta correcta
+    seen = []
+    monkeypatch.setattr(pagespeed.PsiClient, "lab", lambda self, url, strategy="mobile": seen.append(self.key) or {})
+    assert call(srv, token, "/api/settings", {"psi_key": "AIzaFAKEKEY"})[0] == 200
+    assert call(srv, token, "/api/connections/test", {"which": "psi"})[0] == 200
+    j = _wait_job(srv, token, "prueba psi")
+    assert j["ajustes"]["conexiones"]["psi"]["ok"] is True and seen == ["AIzaFAKEKEY"]
+    assert "AIzaFAKEKEY" not in json.dumps(j)                       # la clave nunca vuelve a la interfaz
+    # cambiar o quitar la clave borra el resultado viejo
+    assert call(srv, token, "/api/settings", {"psi_key": ""})[0] == 200
+    assert "psi" not in json.loads(call(srv, token, "/api/tasks")[1])["ajustes"]["conexiones"]
+    # Google: sin conectar -> error legible; conectado -> lista de propiedades
+    assert call(srv, token, "/api/connections/test", {"which": "google"})[0] == 200
+    j = _wait_job(srv, token, "prueba google")
+    assert j["ajustes"]["conexiones"]["google"]["ok"] is False and "no está conectado" in j["ajustes"]["conexiones"]["google"]["msg"]
+    TokenStore(ws.root).save("cid", "SECRETO", "REFRESH-TOKEN-X")
+    monkeypatch.setattr(RestGscService, "list_sites", lambda self: ["sc-domain:a.com", "https://b.com/"])
+    assert call(srv, token, "/api/connections/test", {"which": "google"})[0] == 200
+    j = _wait_job(srv, token, "prueba google")
+    g = j["ajustes"]["conexiones"]["google"]
+    assert g["ok"] and "sc-domain:a.com" in g["msg"] and "REFRESH-TOKEN-X" not in json.dumps(j) and "SECRETO" not in json.dumps(j)
+    assert call(srv, token, "/api/google/disconnect", {})[0] == 200
+    assert "google" not in json.loads(call(srv, token, "/api/tasks")[1])["ajustes"]["conexiones"]

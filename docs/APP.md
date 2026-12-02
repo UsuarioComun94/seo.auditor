@@ -36,7 +36,7 @@ Para cambiar la carpeta, definí la variable de entorno `SEO_AUDITOR_HOME`. Para
   1. En [Google Cloud](https://console.cloud.google.com/) abrí tu proyecto y activá la **Search Console API**.
   2. *APIs y servicios → Pantalla de consentimiento*: tipo Externo, agregate como usuario de prueba.
   3. *Credenciales → Crear credenciales → ID de cliente de OAuth → Aplicación de escritorio*. Copiá el ID (y el secreto, si lo muestra).
-  4. En la app: Ajustes → pegá los datos → **Conectar**. Se abre el navegador; aceptá el permiso de **solo lectura**.
+  4. En la app: Conexiones → pegá los datos → **Conectar**. Se abre el navegador; aceptá el permiso de **solo lectura**.
   5. En cada sitio, completá «Propiedad de Search Console» (`sc-domain:ejemplo.com` o `https://ejemplo.com/`). Tu cuenta tiene que tener acceso a esa propiedad.
 
   Nota: no pude comprobar con Google si, con la app en modo «Prueba», el permiso vence a los pocos días. Si la conexión caduca, volvé a tocar Conectar.
@@ -63,3 +63,11 @@ python -m seo_auditor_app --run-scheduled --home "~/SEO Auditor"     # lo que ej
 
 ## Para quien arma una versión nueva
 En GitHub: Actions → *Construir la app de escritorio* → *Run workflow*. Para publicar un Release con descargas, escribí la versión (ej. `app-v0.2.0`) en el campo del formulario.
+
+## Conexiones (botón «Conexiones» del panel)
+
+Un solo lugar para las claves y cuentas opcionales: **PageSpeed** (clave de API) y **Search Console** (tu cuenta de Google, solo lectura).
+Cada una muestra su estado (Sin conectar / Guardada, sin probar / Funciona / Falló la prueba), qué suma, cómo conseguirla y un botón **Probar**
+que consulta a Google de verdad (con Search Console lista las propiedades a las que tenés acceso). Las claves quedan solo en tu carpeta
+`SEO Auditor`, con permiso solo para tu usuario, y la interfaz nunca las vuelve a mostrar. La app no inicia sesión en sitios ajenos ni
+audita páginas detrás de un login. Google Sheets y la cuenta de servicio solo existen en el modo GitHub Actions (Secrets del repositorio).
