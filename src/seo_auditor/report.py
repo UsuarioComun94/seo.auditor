@@ -138,7 +138,7 @@ def build_tabs(result: CrawlResult, issues: list[Issue], run_id: str, csv_link: 
     }
     if "Dashboard" in cols:
         tabs["Dashboard"] = dashboard_rows(issue_rows, cols["Issues"], cols["Dashboard"], summary, result.perf,
-                                           schema.get("severity_weights", {}), result.notes)
+                                           schema.get("severity_weights", {}), result.notes, result.ai_bots)
     if "Rendimiento" in cols:
         tabs["Rendimiento"] = performance_rows(result, cols["Rendimiento"], run_id, when)
     # Si Search Console no respondió, la pestaña NO se toca (se conservan los datos de la última corrida buena).
@@ -148,7 +148,8 @@ def build_tabs(result: CrawlResult, issues: list[Issue], run_id: str, csv_link: 
 
 
 def dashboard_rows(issue_rows: list[list], issue_cols: list[str], columns: list[str], summary: dict,
-                   perf: list[dict], weights: dict, notes: list[str] | None = None) -> list[list]:
+                   perf: list[dict], weights: dict, notes: list[str] | None = None,
+                   ai_bots: list[dict] | None = None) -> list[list]:
     """Pestaña Dashboard: agregados chicos y completos (la planilla grande se lee solo en muestra)."""
     ix = {c: i for i, c in enumerate(issue_cols)}
     live = [r for r in issue_rows if r[ix["estado"]] != "resuelto"]
@@ -186,6 +187,8 @@ def dashboard_rows(issue_rows: list[list], issue_cols: list[str], columns: list[
     from .alerts import explain_notes
     for nivel, texto in explain_notes(notes or []):
         add("aviso", nivel, "", nivel, texto)
+    for b in ai_bots or []:
+        add("ia_bot", b["bot"], b["estado"], b["rol"], b["nota"])
     scored = [p for p in perf if p.get("score") is not None and not p.get("error")]
     for p in sorted(scored, key=lambda p: p["score"])[:10]:
         lcp = p.get("lcp_ms")

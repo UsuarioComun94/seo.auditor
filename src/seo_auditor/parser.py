@@ -52,6 +52,7 @@ class ParsedPage:
     meta_robots: str = ""
     canonical: str | None = None
     h1_count: int = 0
+    subheading_count: int = 0
     images: list[dict] = field(default_factory=list)
     links: list[str] = field(default_factory=list)
     resources: list[str] = field(default_factory=list)
@@ -150,6 +151,8 @@ class _Extractor(HTMLParser):
                     out.resources.append(target)
         elif tag == "h1":
             out.h1_count += 1
+        elif tag in ("h2", "h3"):
+            out.subheading_count += 1
         elif tag == "a":
             target = self._abs(a.get("href"))
             if target:

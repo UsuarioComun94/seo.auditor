@@ -464,3 +464,51 @@ rules:
     modes: [own, client]
     phase: 7
     description: "El sitio se sirve por HTTP sin HTTPS."
+  - id: GEO-001
+    name: ai_search_bots_blocked
+    category: geo
+    severity: low
+    hat: white
+    modes: [own, client]
+    phase: 8
+    description: "robots.txt bloquea a buscadores con IA (OAI-SearchBot, Claude-SearchBot, PerplexityBot)."
+  - id: GEO-002
+    name: content_requires_javascript
+    category: geo
+    severity: medium
+    hat: white
+    modes: [own, client]
+    phase: 8
+    description: "El texto principal de la portada solo aparece al ejecutar JavaScript."
+  - id: GEO-003
+    name: nosnippet
+    category: geo
+    severity: low
+    hat: white
+    modes: [own, client]
+    phase: 8
+    description: "Página con nosnippet o max-snippet:0: no se pueden mostrar extractos."
+  - id: GEO-004
+    name: article_missing_author_date
+    category: geo
+    severity: low
+    hat: white
+    modes: [own, client]
+    phase: 8
+    description: "Artículo sin autor o fechas de publicación/actualización en el schema."
+  - id: GEO-005
+    name: org_missing_sameas
+    category: geo
+    severity: low
+    hat: white
+    modes: [own, client]
+    phase: 8
+    description: "Organization en la portada sin sameAs."
+  - id: GEO-006
+    name: long_page_no_subheadings
+    category: geo
+    severity: low
+    hat: white
+    modes: [own, client]
+    phase: 8
+    description: "Página larga sin subtítulos H2/H3."

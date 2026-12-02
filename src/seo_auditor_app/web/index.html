@@ -389,7 +389,7 @@ function renderSite(){
   // rendimiento por URL
   m.append(perfTable(wb));
   // riesgo y GSC
-  m.append(el("div",{class:"section"},riskCard(wb)),el("div",{class:"section"},gscCard(wb)));
+  m.append(el("div",{class:"section"},riskCard(wb)),el("div",{class:"section"},geoCard(wb)),el("div",{class:"section"},gscCard(wb)));
   // crawl
   m.append(crawlCard(wb,st));
 }
@@ -588,6 +588,17 @@ function riskCard(wb){
       c.append(el("div",{class:"sub",style:"margin-top:6px"},el("b",{text:id+": "}),r.que_hacer,a));});
   });
   c.append(el("div",{class:"sub",style:"margin-top:14px"},"Límite: desde un rastreo público no se ven enlaces entrantes tóxicos, contenido copiado en otros sitios, acciones manuales ni avisos de seguridad de Google. Revisalos en Search Console (Enlaces, Acciones manuales, Problemas de seguridad)."));
+  return c;
+}
+function geoCard(wb){
+  const D=wb&&wb.Dashboard;const rows=D?D.rows.filter(r=>r.seccion==="ia_bot"):[];
+  const c=card("",el("h2",{text:"Visibilidad en buscadores con IA (GEO)"}),el("div",{class:"sub",text:"Qué bots de IA pueden leer tu sitio según robots.txt. Bloquear los de entrenamiento es una decisión tuya, no un error."}));
+  if(!rows.length){c.append(el("div",{class:"empty",text:D?"Sin datos de robots.txt en esta corrida.":"Aparece después de la próxima auditoría."}));return c;}
+  const col={permitido:"var(--good)",bloqueado:"var(--bad)",parcial:"var(--muted)"};
+  const body=el("tbody");
+  rows.forEach(r=>body.append(el("tr",{},el("td",{text:r.clave}),el("td",{text:r.extra}),
+    el("td",{},el("span",{class:"tag",style:"color:"+(col[r.valor]||"var(--muted)"),text:r.valor})),el("td",{text:r.detalle}))));
+  c.append(el("div",{class:"tablewrap"},el("table",{},el("thead",{},el("tr",{},el("th",{text:"Bot"}),el("th",{text:"Rol"}),el("th",{text:"Estado"}),el("th",{text:"Qué implica"}))),body)));
   return c;
 }
 function gscCard(wb){

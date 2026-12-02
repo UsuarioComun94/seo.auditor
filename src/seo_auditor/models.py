@@ -43,6 +43,9 @@ class PageRecord:
     affiliate_no_rel: list = field(default_factory=list)
     cjk_ratio: float = 0.0
     spam_words: list = field(default_factory=list)
+    subheading_count: int = 0            # H2 + H3
+    raw_word_count: int = 0              # palabras del HTML sin ejecutar JavaScript (solo si se renderizó)
+    rendered_only: bool = False          # el texto principal solo existe tras ejecutar JavaScript
     # Comparación con el user-agent de Googlebot (solo own/client con compare_googlebot_ua)
     cloak: dict = field(default_factory=dict)            # {"similarity": float, "words": int, "title_user": str, "title_bot": str}
     # Contexto del crawl
@@ -75,6 +78,8 @@ class CrawlResult:
     sitemap_urls: list[str] = field(default_factory=list)
     robots_url: str = ""
     robots_status: int = 0
+    robots_text: str = ""                # robots.txt tal cual (tope 50 000 caracteres)
+    ai_bots: list = field(default_factory=list)   # matriz de bots de IA (geo.ai_bot_matrix)
     robots_blocks_all: bool = False      # robots.txt con "Disallow: /" para todos los bots
     soft404: dict = field(default_factory=dict)          # {"url", "status"} de la prueba de URL inexistente
     referrer_probe: list = field(default_factory=list)   # [{"url", "status", "location"}] con Referer de buscador

@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from collections import defaultdict
 
-from . import attacks, risk
+from . import attacks, geo, risk
 from .models import CrawlResult, Issue, PageRecord
 from .rules import Rule
 from .urls import Scope, canon_key, normalize_url
@@ -36,6 +36,7 @@ RECOMMENDATIONS = {
 
 
 RECOMMENDATIONS.update(attacks.RECOMMENDATIONS)
+RECOMMENDATIONS.update(geo.RECOMMENDATIONS)
 
 
 class _Emitter:
@@ -330,6 +331,8 @@ def run_checks(result: CrawlResult, rules: dict[str, Rule], scope: Scope | None 
     live = {u: p for u, p in pages.items()}
     attacks.page_signals(em, result, live, own_host, _is_alias)
     attacks.site_signals(em, result, live, own_host, _is_alias)
+    result.ai_bots = geo.ai_bot_matrix(result)
+    geo.geo_signals(em, result, live, _is_alias)
 
     order = {"critical": 0, "high": 1, "medium": 2, "low": 3, "info": 4}
     em.issues.sort(key=lambda i: (order.get(i.severity, 9), i.rule_id, i.url, i.target))

@@ -23,6 +23,7 @@
 | Seguimiento | Puntaje de salud 0–100, diff entre corridas (nuevo / recurrente / resuelto), histórico |
 | Multi-sitio | Panel en Drive con configs privadas, pestañas Comparativa y Benchmark solo para el administrador |
 | Señales de riesgo y ataques | Detección de hackeo/SEO negativo, zona gris y buenas prácticas, solo detección ([docs/RISK.md](docs/RISK.md)) |
+| GEO (buscadores con IA) | Matriz de bots de IA y barreras técnicas verificables ([docs/GEO.md](docs/GEO.md)) |
 | Competencia | Modo `competitor` con límites validados por código ([ética](docs/ETHICS.md)) |
 | Sitios con JavaScript | Renderizado con Chromium, activado solo en plataformas que lo necesitan |
 
