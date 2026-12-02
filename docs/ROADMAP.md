@@ -12,9 +12,42 @@ Meta: una app que se instala, audita en tu computadora, guarda el historial, mue
 | 6 | Avisos: que la app te diga qué empeoró desde la corrida anterior (puntaje, nuevos críticos) | Hecha |
 | 7 | JavaScript en la app instalada (botón que descarga el navegador de renderizado una vez) | Hecha; la descarga real solo se prueba en tu PC |
 | 8 | Búsquedas reales (Search Console) en modo local, con tu propia cuenta de Google (OAuth de escritorio) | Hecha; falta probarla con Google real |
-| 9 | Calibrar el puntaje con casos reales y firmar los instaladores | Pendiente: necesita datos de más sitios y certificados de pago |
+| 9 | Señales de riesgo y ataques (hackeo, SEO negativo, zona gris, buenas prácticas), solo detección | Hecha (v0.3.6); falta medir falsos positivos en sitios reales |
+| 10 | **GEO**: matriz de bots de IA y reglas GEO-001..006 ([GEO.md](GEO.md)) | Hecha (v0.3.7) |
+| 11 | **Conexiones**: panel de PageSpeed y Search Console con estado y prueba real | Hecha (v0.3.8); Google real sin probar |
+| 12 | Calibrar el puntaje con casos reales y firmar los instaladores | Pendiente: necesita datos de más sitios y certificados de pago |
 
 Decisiones de diseño:
 - Los dos modos (GitHub+Sheets y local) usan **el mismo motor y el mismo formato de datos**, así que un cambio de reglas vale para ambos.
 - Las credenciales de Google nunca viven en la app: el modo local no las necesita.
 - El panel es la misma pantalla para la app y para la vista en claude.ai.
+
+
+## Camino a la versión estable
+
+Las prioridades 1 a 4 definen si la versión es estable; 5 a 7, si se puede entregar a clientes. Casi ninguna se resuelve escribiendo código: necesitan datos reales y tu computadora.
+
+| # | Qué falta | Criterio de terminado | Estado |
+|---|---|---|---|
+| 1 | Validar con 5 a 10 sitios reales contra Search Console o revisión manual | Falsos positivos medidos por regla; reglas ruidosas corregidas o bajadas de gravedad | Pendiente: faltan los sitios y saber cuáles son propios o de clientes |
+| 2 | Calibrar el puntaje con esos casos | El puntaje ordena los sitios como lo haría un auditor humano | Pendiente (depende de 1) |
+| 3 | Probar en Windows real: Edge, instalador, actualización, aviso de «resultados falsos» | «Probar navegador» en verde y una auditoría completa sin intervención | Pendiente: solo se puede probar en tu PC |
+| 4 | Probar Google real (Search Console con tu cuenta) | Propiedades listadas y datos en el panel | Pendiente |
+| 5 | Firmar el ejecutable | Instala sin advertencia de «editor desconocido» | Pendiente: certificado de pago |
+| 6 | Robustez: sitios grandes, errores intermitentes, bloqueos, macOS real | Sin cuelgues; límites claros de tiempo y memoria | Parcial: ver medición abajo |
+| 7 | Licencia con titular definido, guía para clientes, PDF entregable | Un cliente lo usa sin ayuda | Pendiente |
+| 8 | Opcionales: prueba de visibilidad en IA con clave gratis de Gemini | Solo si hace falta | Sin empezar |
+
+### Robustez: medición con un sitio simulado (2026-12-02)
+
+Sitio local con páginas de ~700 palabras, 15 enlaces internos cada una, sin pausa entre pedidos, en el entorno de pruebas:
+
+| Páginas | Rastreo | Reglas | Memoria máxima | Incidencias |
+|---|---|---|---|---|
+| 500 | 22 s | 0,4 s | 45 MB | 76 |
+| 3 000 | 133 s | 7,9 s | 75 MB | 433 |
+
+- El rastreo escala de forma lineal (~44 ms por página) y la memoria es baja.
+- Las reglas crecen más que lineal (6 veces más páginas, ~20 veces más tiempo). Con 10 000 páginas se estiman ~90 s: aceptable, pero conviene revisar qué regla domina antes de prometer sitios muy grandes.
+- En un sitio real pesa más la pausa de cortesía entre pedidos (`delay_seconds`) que el cómputo: con 1 s por pedido, 3 000 páginas son ~50 minutos.
+- Medido solo en un servidor local: no incluye latencia real, errores intermitentes ni bloqueos.
