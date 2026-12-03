@@ -11,6 +11,9 @@ from .urls import resolve
 _REFRESH_RE = re.compile(
     r"^\s*(\d+(?:\.\d+)?)\s*[;,]?\s*(?:url\s*=\s*)?['\"]?(.*?)['\"]?\s*$", re.IGNORECASE
 )
+_PIXEL_HOST_RE = re.compile(
+    r"facebook\.com/tr[/?]|google-analytics\.com|googletagmanager\.com|doubleclick\.net|bat\.bing\.com|"
+    r"px\.ads\.linkedin\.com|analytics\.twitter\.com|ct\.pinterest\.com|analytics\.tiktok\.com", re.I)
 _VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"}
 _SKIP_TEXT = {"script", "style", "noscript", "template", "head", "title"}
 _BOILERPLATE = {"nav", "header", "footer", "aside"}
@@ -164,7 +167,12 @@ class _Extractor(HTMLParser):
         elif tag == "img":
             src = self._abs(a.get("src"))
             if src:
-                out.images.append({"src": src, "has_alt": "alt" in a})
+                # Píxeles de seguimiento (dentro de <noscript>, de 1x1 o de un servicio de métricas) no son contenido:
+                # exigirles alt daría falsos positivos.
+                tracker = (self._stack[-1][2] or _PIXEL_HOST_RE.search(src)
+                           or any(re.fullmatch(r"\s*[01](?:px)?\s*", a.get(k, "x")) for k in ("width", "height")))
+                if not tracker:
+                    out.images.append({"src": src, "has_alt": "alt" in a})
                 out.resources.append(src)
         elif tag in _RESOURCE_TAGS:
             target = self._abs(a.get(_RESOURCE_TAGS[tag]))

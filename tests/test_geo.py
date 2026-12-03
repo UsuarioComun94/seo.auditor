@@ -210,3 +210,13 @@ def test_end_to_end_geo002_with_real_browser():
     assert any("JavaScript renderizado en 1" in n for n in res.notes), res.notes
     hit = [i for i in issues if i.rule_id == "GEO-002"]
     assert hit, [i.rule_id for i in issues]
+
+
+def test_tracking_pixels_and_noscript_images_do_not_need_alt():
+    html = ('<html><body><img src="/a.jpg">'
+            '<noscript><img height="1" width="1" style="display:none" src="https://www.facebook.com/tr?id=1&ev=PageView&noscript=1"></noscript>'
+            '<img src="https://www.google-analytics.com/collect?x=1"><img src="/dot.gif" width="1" height="1">'
+            '<noscript><img src="/fallback.jpg"></noscript></body></html>')
+    imgs = parse_html(html, BASE).images
+    assert [i["src"] for i in imgs] == [BASE + "a.jpg"]          # solo la imagen real; la real sin alt sigue marcándose
+    assert imgs[0]["has_alt"] is False

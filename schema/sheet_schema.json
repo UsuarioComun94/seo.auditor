@@ -160,8 +160,9 @@
     "medium": 2,
     "low": 1
   },
-  "score_scale": 2.0,
-  "score_formula": "puntaje = 100 * exp(-densidad / score_scale), con densidad = (suma de severity_weights de los issues white hat) / (URLs rastreadas). Está acotado entre 0 y 100, no depende del tamaño del sitio y excluye las señales de riesgo. score_scale es la perilla de calibración: cambiarla cambia el significado del histórico, así que se versiona acá. puntaje_comparable usa la misma fórmula pero solo con las reglas que corren en TODOS los modos (own, client y competitor): sirve para comparar sitios propios contra competidores sin ventaja por medir menos.",
+  "score_scale": 10.0,
+  "score_version": 2,
+  "score_formula": "Versión 2 (provisoria). Por cada regla white hat disparada: castigo = peso de su gravedad * (0,2 + 0,8 * alcance), con alcance = incidencias / URLs rastreadas (tope 1). puntaje = 100 * exp(-suma de castigos / score_scale). Está acotado entre 0 y 100, cada regla cuesta como máximo su peso (un problema repetido en cada página no se cuenta por página) y excluye las señales de riesgo. score_scale es la perilla de calibración y cambiarla cambia el significado del histórico, así que se versiona acá. La versión 1 (suma lineal por página, scale 2) daba 15 sobre 100 a un sitio sin problemas altos ni críticos. puntaje_comparable usa la misma fórmula pero solo con las reglas que corren en TODOS los modos (own, client y competitor).",
   "crawl_row_cap": 10000,
   "panel": {
     "notes": "Planilla maestra del administrador. Clientes la mantiene la persona (una fila por sitio); Comparativa la escribe el motor (una fila por sitio, se actualiza por nombre). Nunca se comparte con clientes. Benchmark: porcentajes y promedios del crawl público por sitio, comparables entre propio, cliente y competencia (celda vacía = no medible).",

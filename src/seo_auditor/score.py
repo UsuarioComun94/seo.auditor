@@ -1,12 +1,14 @@
-"""Puntaje de salud SEO (0-100).
+"""Puntaje de salud SEO (0-100), versión 2 (provisoria: calibrada con 3 sitios reales, falta ampliar).
 
-    castigo  = suma de pesos por severidad de los issues white hat (schema: severity_weights)
-    densidad = castigo / cantidad de URLs rastreadas
-    puntaje  = 100 * exp(-densidad / score_scale)
+    por regla  = peso de su gravedad * (PISO + (1 - PISO) * alcance)
+    alcance    = incidencias de la regla / URLs rastreadas, tope 1
+    castigo    = suma de lo anterior sobre las reglas white hat que se dispararon
+    puntaje    = 100 * exp(-castigo / score_scale)
 
-La densidad hace que un sitio grande no puntúe peor solo por ser grande. La exponencial lo
-acota entre 0 y 100: baja rápido con los primeros problemas y se achata, así un sitio muy roto
-no queda clavado en 0. Las señales de riesgo (grey/black hat) no entran: se reportan aparte.
+Por qué no una suma lineal por página (versión 1): un problema repetido en cada página (por ejemplo, el título de
+la versión en inglés copiado del español) se contaba decenas de veces y un sitio sin problemas altos ni críticos
+quedaba en 15 sobre 100. Ahora cada regla cuesta como máximo su peso: pesa que exista (PISO) y qué parte del sitio
+alcanza. Las señales de riesgo (grey/black hat) no entran: se reportan aparte.
 """
 
 from __future__ import annotations
@@ -15,14 +17,22 @@ import math
 
 from .models import Issue
 
-DEFAULT_SCALE = 2.0
+DEFAULT_SCALE = 10.0
+FLOOR = 0.2          # fracción del peso que cuesta una regla aunque afecte a una sola página
+SCORE_VERSION = 2
 
 
 def compute_score(issues: list[Issue], urls_crawled: int, weights: dict[str, int | float],
                   scale: float = DEFAULT_SCALE) -> float:
-    penalty = sum(weights.get(i.severity, 0) for i in issues if i.hat == "white")
-    density = penalty / max(urls_crawled, 1)
-    return round(100.0 * math.exp(-density / scale), 1)
+    per_rule: dict[str, list] = {}
+    for i in issues:
+        if i.hat == "white":
+            slot = per_rule.setdefault(i.rule_id, [0, 0.0])
+            slot[0] += 1
+            slot[1] = max(slot[1], weights.get(i.severity, 0))
+    total = max(urls_crawled, 1)
+    penalty = sum(w * (FLOOR + (1 - FLOOR) * min(1.0, n / total)) for n, w in per_rule.values())
+    return round(100.0 * math.exp(-penalty / scale), 1)
 
 
 ALL_MODES = {"own", "client", "competitor"}

@@ -46,6 +46,27 @@ def summary(ws: LocalWorkspace, name: str, mode: str) -> str:
     return "\n".join(out)
 
 
+def navegador_crudo(url: str) -> str:
+    """Qué ve un navegador real a distintos tiempos: sirve para saber si el render se cortó antes de tiempo."""
+    from playwright.sync_api import sync_playwright
+    lines = ["Navegador real:"]
+    with sync_playwright() as pw:
+        br = pw.chromium.launch()
+        page = br.new_page()
+        page.goto(url, wait_until="networkidle", timeout=30000)
+        for espera in (0, 3000, 6000):
+            if espera:
+                page.wait_for_timeout(espera - (0 if espera == 3000 else 3000))
+            info = page.evaluate("""() => ({t: document.title,
+                chars: document.body.innerText.length, words: document.body.innerText.split(/\\s+/).filter(Boolean).length,
+                h1: document.querySelectorAll('h1').length, h2: document.querySelectorAll('h2').length,
+                roles: document.querySelectorAll('[role=heading]').length, iframes: document.querySelectorAll('iframe').length,
+                muestra: document.body.innerText.slice(0, 160).replace(/\\s+/g, ' ')})""")
+            lines.append(f"  +{espera // 1000}s: {info}")
+        br.close()
+    return "\n".join(lines)
+
+
 def diagnostico(row: dict) -> str:
     """Detalle crudo de un sitio propio para decidir si cada hallazgo es real (títulos, schema, imágenes)."""
     import json
@@ -79,6 +100,8 @@ def diagnostico(row: dict) -> str:
         out.append(f"Portada: bloques JSON-LD={len(first.jsonld)} tipos={types} H1={first.h1_count} subtítulos={first.subheading_count} palabras={first.main_word_count}")
     imgs = {i["src"][:90] for pg in res.pages.values() for i in pg.images if not i.get("has_alt")}
     out.append("Imágenes sin alt: " + "; ".join(sorted(imgs)[:8]))
+    if crawl["render_js"]:
+        out.append(navegador_crudo(row["dominio"]))
     out.append("Notas del rastreo: " + " | ".join(res.notes))
     return "\n".join(out) + "\n"
 

@@ -29,9 +29,24 @@ def test_score_is_100_without_issues_and_survives_zero_urls():
 
 
 def test_score_decreases_with_severity_and_count():
-    base = compute_score([iss("low")], 100, W)
-    assert compute_score([iss("low"), iss("low")], 100, W) < base
-    assert compute_score([iss("critical")], 100, W) < base
+    base = compute_score([iss("low")], 10, W)
+    assert compute_score([iss("low"), iss("low")], 10, W) < base                      # más páginas afectadas
+    assert compute_score([iss("low"), iss("low", rule="ONP-004")], 10, W) < base      # más reglas distintas
+    assert compute_score([iss("critical")], 10, W) < base
+
+
+def test_score_v2_caps_a_repeated_rule_and_is_not_harsh_without_high_issues():
+    # el mismo problema en TODAS las páginas cuesta como máximo el peso de la regla (no se multiplica por página)
+    assert compute_score([iss("medium")] * 31, 31, W) == compute_score([iss("medium")] * 31, 31, W)
+    one_rule_everywhere = compute_score([iss("medium", url=f"https://x.com/{n}") for n in range(31)], 31, W)
+    assert one_rule_everywhere > 80
+    # caso real de validación: sitio de 31 páginas con solo gravedad media y baja, antes puntuaba 15
+    mix = ([iss("medium", rule="ONP-002", url=f"https://x.com/{n}") for n in range(28)]
+           + [iss("low", rule="ONP-003", url=f"https://x.com/{n}") for n in range(18)]
+           + [iss("medium", rule="ONP-004", url=f"https://x.com/{n}") for n in range(14)]
+           + [iss("low", rule="ONP-006", url=f"https://x.com/{n}") for n in range(12)])
+    assert 50 <= compute_score(mix, 31, W) <= 75
+    assert compute_score([iss("critical", rule=f"ATK-{n}") for n in range(5)], 31, W) < 50   # varios críticos distintos sí hunden
 
 
 def test_score_does_not_depend_on_site_size():
@@ -47,9 +62,10 @@ def test_score_ignores_risk_signals_and_stays_in_range():
 
 
 def test_score_reference_values():
-    fixture_like = [iss("critical")] + [iss("high")] * 6 + [iss("medium")] * 10 + [iss("low")] * 4
-    assert compute_score(fixture_like, 19, W) == 18.6      # sitio roto a propósito
-    assert compute_score([iss("low")] * 2, 100, W) == 99.0  # sitio casi sano
+    sevs = ["critical"] + ["high"] * 6 + ["medium"] * 10 + ["low"] * 4          # 21 reglas distintas, una página cada una
+    fixture_like = [iss(sv, rule=f"R-{n}") for n, sv in enumerate(sevs)]
+    assert compute_score(fixture_like, 19, W) == 21.2      # sitio roto a propósito
+    assert compute_score([iss("low")] * 2, 100, W) == 97.9  # sitio casi sano: una regla leve
 
 
 # ---------- estado entre corridas ----------
