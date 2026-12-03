@@ -298,3 +298,36 @@ def test_probes_never_use_googlebot_and_competitor_mode_sends_none(hacked_site):
     assert not any(h.get("Referer") for h in _Hacked.seen)
     assert not res.soft404 and not res.referrer_probe
     assert not any(u.endswith(tuple("0123456789abcdef")) and "seo-auditor-prueba" in u for u in res.pages)
+
+
+def test_doorway_clusters_same_result_as_brute_force():
+    import random
+    from collections import defaultdict
+    from urllib.parse import urlsplit
+    from seo_auditor import risk
+    rnd = random.Random(7)
+    vocab = [f"w{n}" for n in range(300)]
+    pages = []
+    for n in range(60):
+        base = vocab[:60] if n % 3 == 0 else rnd.sample(vocab, rnd.randint(30, 120))
+        words = frozenset(base[: max(20, len(base) - rnd.randint(0, 3))])
+        pages.append(page(f"https://x.com/d/p{n}", main_word_count=len(words) + 50, main_words=words))
+
+    def brute(pgs):
+        group = [p for p in pgs if p.indexable and p.main_word_count >= risk.DOORWAY_MIN_WORDS]
+        parent = {p.url: p.url for p in group}
+
+        def find(x):
+            while parent[x] != x:
+                x = parent[x]
+            return x
+        for i, a in enumerate(group):
+            for b in group[i + 1:]:
+                if risk.jaccard(a.main_words, b.main_words) >= risk.DOORWAY_MIN_SIMILARITY:
+                    parent[find(a.url)] = find(b.url)
+        comps = defaultdict(set)
+        for p in group:
+            comps[find(p.url)].add(p.url)
+        return sorted(sorted(c) for c in comps.values() if len(c) >= risk.DOORWAY_MIN_PAGES)
+    got = sorted(sorted(p.url for p in c) for _, c in risk.doorway_clusters(pages))
+    assert got == brute(pages)

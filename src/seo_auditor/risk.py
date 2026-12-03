@@ -105,9 +105,18 @@ def doorway_clusters(pages: list[PageRecord]) -> list[tuple[str, list[PageRecord
                 x = parent[x]
             return x
 
+        sizes = {id(p): len(p.main_words) for p in group}
         for i, a in enumerate(group):
+            sa = sizes[id(a)]
             for b in group[i + 1:]:
-                if jaccard(a.main_words, b.main_words) >= DOORWAY_MIN_SIMILARITY:
+                if find(id(a)) == find(id(b)):
+                    continue                    # ya están en el mismo grupo: no hace falta compararlas
+                sb = sizes[id(b)]
+                if min(sa, sb) < DOORWAY_MIN_SIMILARITY * max(sa, sb):
+                    continue                    # el cociente de tamaños ya impide llegar al umbral de Jaccard
+                inter = len(a.main_words & b.main_words)     # Jaccard sin armar la unión: |A∪B| = |A| + |B| - |A∩B|
+                union = sa + sb - inter
+                if union == 0 or inter / union >= DOORWAY_MIN_SIMILARITY:     # dos conjuntos vacíos = idénticos
                     parent[find(id(a))] = find(id(b))
         comps: dict[int, list[PageRecord]] = defaultdict(list)
         for p in group:

@@ -48,6 +48,7 @@ Sitio local con páginas de ~700 palabras, 15 enlaces internos cada una, sin pau
 | 3 000 | 133 s | 7,9 s | 75 MB | 433 |
 
 - El rastreo escala de forma lineal (~44 ms por página) y la memoria es baja.
+- El cuello de botella eran las comparaciones de páginas casi idénticas dentro de una carpeta (todas contra todas). Se aceleró sin cambiar resultados (se prueba contra la versión lenta): 3 000 páginas bajaron de ~8–10 s a ~6 s. Sigue siendo cuadrático en el peor caso.
 - Las reglas crecen más que lineal (6 veces más páginas, ~20 veces más tiempo). Con 10 000 páginas se estiman ~90 s: aceptable, pero conviene revisar qué regla domina antes de prometer sitios muy grandes.
 - En un sitio real pesa más la pausa de cortesía entre pedidos (`delay_seconds`) que el cómputo: con 1 s por pedido, 3 000 páginas son ~50 minutos.
 - Medido solo en un servidor local: no incluye latencia real, errores intermitentes ni bloqueos.
