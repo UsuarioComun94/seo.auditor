@@ -220,3 +220,22 @@ def test_tracking_pixels_and_noscript_images_do_not_need_alt():
     imgs = parse_html(html, BASE).images
     assert [i["src"] for i in imgs] == [BASE + "a.jpg"]          # solo la imagen real; la real sin alt sigue marcándose
     assert imgs[0]["has_alt"] is False
+
+
+def test_onp007_content_inside_iframe_and_legit_counterparts():
+    def pg(words, frames):
+        return page(main_word_count=words, visible_iframes=frames)
+    _, issues = run([pg(16, ["https://sites.google.com/embed/x"])])
+    assert ids(issues, "ONP-007")
+    _, issues = run([pg(16, ["https://www.youtube.com/embed/abc"])])           # landing de un video: legítima
+    assert not ids(issues, "ONP-007")
+    _, issues = run([pg(500, ["https://docs.google.com/x"])])                  # mucho texto propio + un embed
+    assert not ids(issues, "ONP-007")
+    _, issues = run([pg(16, [])])
+    assert not ids(issues, "ONP-007")
+
+
+def test_parser_collects_visible_iframes_only():
+    html = ('<html><body><iframe src="https://a.example/x"></iframe><iframe src="https://evil.example/y" width="0" height="0"></iframe>'
+            '<div hidden><iframe src="https://hid.example/z"></iframe></div></body></html>')
+    assert parse_html(html, BASE).visible_iframes == ["https://a.example/x"]

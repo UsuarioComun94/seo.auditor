@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from collections import defaultdict
 
 from . import attacks, geo, risk
@@ -11,6 +12,10 @@ from .rules import Rule
 from .urls import Scope, canon_key, normalize_url
 
 MAX_REDIRECT_HOPS = 10
+IFRAME_MAX_WORDS = 80
+_MEDIA_EMBED_RE = re.compile(
+    r"youtube(?:-nocookie)?\.com|youtu\.be|vimeo\.com|google\.[a-z.]+/maps|maps\.google|recaptcha|spotify\.com|"
+    r"soundcloud\.com|calendly\.com|facebook\.com/plugins|instagram\.com/p/|tiktok\.com|player\.", re.I)
 
 RECOMMENDATIONS = {
     "TECH-001": "Corregir o quitar el enlace, o redirigir la URL rota (301) a su equivalente más cercano.",
@@ -31,6 +36,7 @@ RECOMMENDATIONS = {
     "ONP-003": "Agregar una meta description única que resuma la página.",
     "ONP-004": "Agregar un H1 que describa el tema de la página.",
     "ONP-005": "Dejar un único H1 y usar H2/H3 para el resto.",
+    "ONP-007": "El texto de esta página casi no existe: su contenido está dentro de un iframe, y Google lo asocia a la dirección del iframe, no a esta página. Pasá ese contenido a texto y encabezados de la propia página (en Google Sites, usá bloques de texto en vez de incrustar otra página o documento).",
     "ONP-006": "Agregar un atributo alt descriptivo (o alt vacío si la imagen es decorativa).",
 }
 
@@ -221,6 +227,9 @@ def run_checks(result: CrawlResult, rules: dict[str, Rule], scope: Scope | None 
                 em.add("ONP-001", p.url, "sin title" if p.title is None else "title vacío")
             if p.h1_count > 1:
                 em.add("ONP-005", p.url, f"{p.h1_count} H1")
+            embeds = [u for u in p.visible_iframes if not _MEDIA_EMBED_RE.search(u)]
+            if embeds and p.main_word_count < IFRAME_MAX_WORDS:
+                em.add("ONP-007", p.url, f"{p.main_word_count} palabras propias y un iframe hacia {embeds[0][:80]}")
             for img in p.images:
                 if not img["has_alt"]:
                     em.add("ONP-006", p.url, f"imagen sin alt: {img['src']}", img["src"])

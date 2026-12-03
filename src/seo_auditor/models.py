@@ -40,6 +40,7 @@ class PageRecord:
     js_redirects: list = field(default_factory=list)
     js_referrer_redirect: bool = False
     hidden_iframes: list = field(default_factory=list)
+    visible_iframes: list = field(default_factory=list)
     affiliate_no_rel: list = field(default_factory=list)
     cjk_ratio: float = 0.0
     spam_words: list = field(default_factory=list)

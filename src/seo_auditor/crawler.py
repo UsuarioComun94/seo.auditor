@@ -201,7 +201,7 @@ class Crawler:
                 rec.rendered_only = raw < 40 and rec.main_word_count >= 150 and rec.main_word_count >= 3 * max(raw, 1)
             rec.main_words = frozenset(parsed.main_words[:600])
             for attr in ("lang", "has_viewport", "script_flags", "js_redirects", "js_referrer_redirect",
-                         "hidden_iframes", "affiliate_no_rel", "cjk_ratio", "spam_words", "subheading_count"):
+                         "hidden_iframes", "affiliate_no_rel", "cjk_ratio", "spam_words", "subheading_count", "visible_iframes"):
                 setattr(rec, attr, getattr(parsed, attr))
             if parsed.refresh_url:
                 rec.redirect_to, rec.redirect_kind = parsed.refresh_url, "meta"

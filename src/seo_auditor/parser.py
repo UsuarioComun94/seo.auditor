@@ -73,6 +73,7 @@ class ParsedPage:
     js_redirects: list = field(default_factory=list)       # redirecciones JS a URLs absolutas
     js_referrer_redirect: bool = False                     # redirección que depende de document.referrer + buscador
     hidden_iframes: list = field(default_factory=list)     # src de iframes ocultos o de 0-2 px
+    visible_iframes: list = field(default_factory=list)    # src de iframes visibles (tope 10)
     affiliate_no_rel: list = field(default_factory=list)   # enlaces de afiliado sin rel sponsored/nofollow
     cjk_ratio: float = 0.0
     spam_words: list = field(default_factory=list)
@@ -119,6 +120,8 @@ class _Extractor(HTMLParser):
             tiny = any(re.fullmatch(r"\s*[0-2](?:px)?\s*", a.get(k, "x")) for k in ("width", "height"))
             if src and (self._stack[-1][1] or tiny):
                 out.hidden_iframes.append(src)
+            if src and not (self._stack[-1][1] or tiny) and len(out.visible_iframes) < 10:
+                out.visible_iframes.append(src)
             if src:
                 out.resources.append(src)
         elif tag == "title":

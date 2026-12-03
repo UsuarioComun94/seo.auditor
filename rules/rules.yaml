@@ -142,6 +142,14 @@ rules:
     modes: [own, client, competitor]
     phase: 1
     description: Página con más de un H1.
+  - id: ONP-007
+    name: content_in_iframe
+    category: onpage
+    severity: medium
+    hat: white
+    modes: [own, client, competitor]
+    phase: 8
+    description: "Página con casi nada de texto propio y un iframe: su contenido real está en otra dirección."
   - id: ONP-006
     name: image_alt_missing
     category: onpage

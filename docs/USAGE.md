@@ -50,10 +50,16 @@ Catálogo completo en [`rules/rules.yaml`](../rules/rules.yaml): técnicas (TECH
 
 ## Puntaje
 
-`puntaje = 100 · exp(-densidad / 2)`, con `densidad = (suma de pesos por severidad) / (URLs rastreadas)`.
-Pesos: crítico 10, alto 5, medio 2, bajo 1. No depende del tamaño del sitio, está acotado entre 0 y 100 y
-excluye las señales de riesgo. La escala (`score_scale`) es la perilla de calibración y vive en
-`schema/sheet_schema.json`: cambiarla cambia el significado del histórico, así que se versiona ahí.
+**Versión 2 (provisoria).** Por cada regla white hat que se dispara: `castigo = peso · (0,2 + 0,8 · alcance)`, con
+`alcance = incidencias / URLs rastreadas` (tope 1). `puntaje = 100 · exp(-suma de castigos / 10)`.
+Pesos: crítico 10, alto 5, medio 2, bajo 1. Cada regla cuesta como máximo su peso: un problema repetido en todas las
+páginas no se cuenta página por página. Está acotado entre 0 y 100 y excluye las señales de riesgo.
+
+Por qué cambió: la versión 1 (suma lineal por página) le daba 15 sobre 100 a un sitio real de 31 páginas sin ningún
+problema alto o crítico, y 13,5 a un sitio de una página con tres detalles. La versión 2 los deja en ~66 y ~67.
+Se calibró con solo 3 sitios: tomala como orientativa hasta validar con más. La escala (`score_scale`) vive en
+`schema/sheet_schema.json`; cambiarla cambia el significado del histórico, así que se versiona ahí. Al pasar de la
+versión 1 a la 2 el primer cambio de puntaje contra la corrida anterior no es una mejora real.
 
 ## Diff entre corridas
 
