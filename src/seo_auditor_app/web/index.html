@@ -403,7 +403,7 @@ function renderSite(){
   // rendimiento por URL
   m.append(perfTable(wb));
   // riesgo y GSC
-  m.append(el("div",{class:"section"},riskCard(wb)),el("div",{class:"section"},geoCard(wb)),el("div",{class:"section"},gscCard(wb)));
+  m.append(el("div",{class:"section"},riskCard(wb)),el("div",{class:"section"},geoCard(wb)),el("div",{class:"section"},gscCard(wb)),el("div",{class:"section"},kwCard(wb)));
   // crawl
   m.append(crawlCard(wb,st));
 }
@@ -613,6 +613,21 @@ function geoCard(wb){
   rows.forEach(r=>body.append(el("tr",{},el("td",{text:r.clave}),el("td",{text:r.extra}),
     el("td",{},el("span",{class:"tag",style:"color:"+(col[r.valor]||"var(--muted)"),text:r.valor})),el("td",{text:r.detalle}))));
   c.append(el("div",{class:"tablewrap"},el("table",{},el("thead",{},el("tr",{},el("th",{text:"Bot"}),el("th",{text:"Rol"}),el("th",{text:"Estado"}),el("th",{text:"Qué implica"}))),body)));
+  return c;
+}
+function kwCard(wb){
+  const R=wb&&(wb["Palabras clave"]||wb.Palabras_clave);
+  const c=card("",el("h2",{text:"Palabras clave e intención"}),el("div",{class:"sub",text:"Qué buscan, con qué intención y dónde está la oportunidad. Las consultas vienen de Search Console; la intención se clasifica por palabras (heurística: mirá la señal)."}));
+  if(!R||!R.rows.length){c.append(el("div",{class:"empty",text:"Aparece después de la próxima auditoría. Para ver consultas reales conectá Search Console en Conexiones."}));return c;}
+  const sum=R.rows.filter(r=>r.tipo==="resumen"),qs=R.rows.filter(r=>r.tipo==="consulta");
+  c.append(el("div",{class:"tablewrap"},el("table",{},el("thead",{},el("tr",{},el("th",{text:"Intención"}),...["Consultas","Impresiones","Clics","Páginas del sitio"].map(h=>el("th",{class:"num",text:h})))),
+    el("tbody",{},...sum.map(r=>{const m=(r.hallazgo||"").match(/(\d+) consultas · (\d+)/)||[];
+      return el("tr",{},el("td",{text:r.consulta}),el("td",{class:"num",text:m[1]||"0"}),el("td",{class:"num",text:fmt(num(r.impresiones))}),el("td",{class:"num",text:fmt(num(r.clics))}),el("td",{class:"num",text:m[2]||"0"}));})))));
+  const opp=qs.filter(r=>r.hallazgo&&r.hallazgo!=="marca").slice(0,15);
+  if(!qs.length){c.append(el("div",{class:"empty",text:"Sin consultas reales todavía. La tabla de arriba muestra qué intención cubren las páginas de tu sitio."}));return c;}
+  c.append(el("h2",{style:"font-size:14px;margin-top:14px",text:opp.length?"Dónde actuar primero":"Sin oportunidades claras con los datos actuales"}));
+  if(opp.length)c.append(el("div",{class:"tablewrap"},el("table",{},el("thead",{},el("tr",{},el("th",{text:"Consulta"}),el("th",{text:"Intención"}),el("th",{class:"num",text:"Impr."}),el("th",{class:"num",text:"Pos."}),el("th",{text:"Hallazgo"}),el("th",{text:"Qué hacer"}))),
+    el("tbody",{},...opp.map(r=>el("tr",{},el("td",{text:r.consulta}),el("td",{title:"señal: "+(r.senal||"—"),text:r.intencion}),el("td",{class:"num",text:fmt(num(r.impresiones))}),el("td",{class:"num",text:fmt(num(r.posicion),1)}),el("td",{text:r.hallazgo}),el("td",{text:r.que_hacer}))))))); 
   return c;
 }
 function gscCard(wb){

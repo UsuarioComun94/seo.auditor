@@ -520,3 +520,19 @@ rules:
     modes: [own, client]
     phase: 8
     description: "Página larga sin subtítulos H2/H3."
+  - id: KW-001
+    name: keyword_cannibalization
+    category: keywords
+    severity: low
+    hat: white
+    modes: [own, client]
+    phase: 9
+    description: "Varias páginas del sitio se reparten las impresiones de una misma búsqueda (canibalización)."
+  - id: KW-002
+    name: intent_mismatch
+    category: keywords
+    severity: low
+    hat: white
+    modes: [own, client]
+    phase: 9
+    description: "Búsqueda de compra o contratación que llega a una página informativa."

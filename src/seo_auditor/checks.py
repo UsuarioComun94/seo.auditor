@@ -6,7 +6,7 @@ import json
 import re
 from collections import defaultdict
 
-from . import attacks, geo, risk
+from . import attacks, geo, keywords, risk
 from .models import CrawlResult, Issue, PageRecord
 from .rules import Rule
 from .urls import Scope, canon_key, normalize_url
@@ -43,6 +43,7 @@ RECOMMENDATIONS = {
 
 RECOMMENDATIONS.update(attacks.RECOMMENDATIONS)
 RECOMMENDATIONS.update(geo.RECOMMENDATIONS)
+RECOMMENDATIONS.update(keywords.RECOMMENDATIONS)
 
 
 class _Emitter:
@@ -314,6 +315,7 @@ def run_checks(result: CrawlResult, rules: dict[str, Rule], scope: Scope | None 
     _perf_checks(em, result)
     if result.gsc_status == "ok":
         _gsc_checks(em, result, pages, scope)
+        keywords.keyword_signals(em, result, pages)
 
     # ---------- Señales de riesgo (fase 5): solo detección ----------
     own_host = risk._host(result.domain)

@@ -217,7 +217,7 @@ def test_expected_ctr_curve_and_fetch_window():
 
     out = fetch(Svc(), "sc-domain:x.com", today=date(2026, 11, 27))
     assert (out["start"], out["end"]) == ("2026-10-28", "2026-11-24")     # 28 días, sin los últimos 3
-    assert [b["dimensions"] for _, b in Svc.bodies] == [["page"], ["query"]]
+    assert [b["dimensions"] for _, b in Svc.bodies] == [["page"], ["query"], ["query", "page"]]
     assert out["pages"][0]["key"] == "k"
 
     class Boom:

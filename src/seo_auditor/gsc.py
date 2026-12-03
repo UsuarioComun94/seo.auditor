@@ -13,6 +13,7 @@ DAYS = 28
 LAG_DAYS = 3                      # Search Console tarda ~2-3 días en consolidar
 PAGE_ROW_LIMIT = 5000
 QUERY_ROW_LIMIT = 1000
+PAIR_ROW_LIMIT = 5000
 
 
 class GscError(RuntimeError):
@@ -30,6 +31,18 @@ def _query(svc, prop: str, dimension: str, start: str, end: str, limit: int) -> 
              "ctr": r.get("ctr", 0.0), "position": r.get("position", 0.0)} for r in resp.get("rows", [])]
 
 
+def _pairs(svc, prop: str, start: str, end: str, limit: int = PAIR_ROW_LIMIT) -> list[dict]:
+    """Consulta + página: qué página recibe cada búsqueda. Si falla, se sigue sin ese dato (no es crítico)."""
+    body = {"startDate": start, "endDate": end, "dimensions": ["query", "page"], "rowLimit": limit, "dataState": "final"}
+    try:
+        resp = svc.searchanalytics().query(siteUrl=prop, body=body).execute()
+    except Exception:  # noqa: BLE001
+        return []
+    return [{"query": r["keys"][0], "page": r["keys"][1], "clicks": r.get("clicks", 0),
+             "impressions": r.get("impressions", 0), "position": r.get("position", 0.0)}
+            for r in resp.get("rows", []) if len(r.get("keys", [])) == 2]
+
+
 def fetch(svc, prop: str, today: date | None = None) -> dict:
     today = today or date.today()
     end = today - timedelta(days=LAG_DAYS)
@@ -37,7 +50,8 @@ def fetch(svc, prop: str, today: date | None = None) -> dict:
     s, e = start.isoformat(), end.isoformat()
     return {"property": prop, "start": s, "end": e,
             "pages": _query(svc, prop, "page", s, e, PAGE_ROW_LIMIT),
-            "queries": _query(svc, prop, "query", s, e, QUERY_ROW_LIMIT)}
+            "queries": _query(svc, prop, "query", s, e, QUERY_ROW_LIMIT),
+            "pairs": _pairs(svc, prop, s, e)}
 
 
 def expected_ctr(position: float) -> float:
