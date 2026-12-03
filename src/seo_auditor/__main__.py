@@ -147,6 +147,16 @@ def audit_site(cfg: ClientConfig, ctx: Context, *, publish: bool, upload_csv: bo
             detail = f" ({exc})" if type(exc).__name__ == "OAuthError" else f": {type(exc).__name__}"
             print(f"AVISO {pre}Search Console no disponible{detail}", file=sys.stderr)
 
+    if publish and cfg.mode in ("own", "client") and os.environ.get("BING_API_KEY", "").strip():
+        from .bing import BingClient, BingError, fetch as bing_fetch
+        try:
+            result.bing = bing_fetch(BingClient(os.environ["BING_API_KEY"]), cfg.domain)
+            print(f"{pre}Bing Webmaster: {len(result.bing['queries'])} consultas")
+        except BingError as exc:
+            print(f"AVISO {pre}{exc}", file=sys.stderr)
+        except Exception as exc:  # noqa: BLE001 - nunca frena el resto de la auditoría
+            print(f"AVISO {pre}Bing no disponible: {type(exc).__name__}", file=sys.stderr)
+
     weights = ctx.schema.get("severity_weights", {})
     scale = ctx.schema.get("score_scale", DEFAULT_SCALE)
     issues = run_checks(result, ctx.rules, Scope(cfg.domain))

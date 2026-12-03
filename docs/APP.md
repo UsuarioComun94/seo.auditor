@@ -66,8 +66,8 @@ En GitHub: Actions → *Construir la app de escritorio* → *Run workflow*. Para
 
 ## Conexiones (botón «Conexiones» del panel)
 
-Un solo lugar para las claves y cuentas opcionales: **PageSpeed** (clave de API) y **Search Console** (tu cuenta de Google, solo lectura).
+Un solo lugar para las claves y cuentas opcionales: **PageSpeed** (clave de API), **Search Console** (tu cuenta de Google, solo lectura) y **Bing Webmaster Tools** (clave de API; ver `docs/KEYWORDS.md`).
 Cada una muestra su estado (Sin conectar / Guardada, sin probar / Funciona / Falló la prueba), qué suma, cómo conseguirla y un botón **Probar**
-que consulta a Google de verdad (con Search Console lista las propiedades a las que tenés acceso). Las claves quedan solo en tu carpeta
+que consulta al servicio de verdad (con Search Console lista las propiedades a las que tenés acceso; con Bing, los sitios verificados). Las claves quedan solo en tu carpeta
 `SEO Auditor`, con permiso solo para tu usuario, y la interfaz nunca las vuelve a mostrar. La app no inicia sesión en sitios ajenos ni
 audita páginas detrás de un login. Google Sheets y la cuenta de servicio solo existen en el modo GitHub Actions (Secrets del repositorio).

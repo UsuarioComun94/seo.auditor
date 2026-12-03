@@ -94,6 +94,7 @@ class CrawlResult:
     perf_status: str = ""
     gsc: dict = field(default_factory=dict)
     gsc_status: str = ""
+    bing: dict = field(default_factory=dict)      # consultas de Bing Webmaster (opcional)
 
 
 @dataclass

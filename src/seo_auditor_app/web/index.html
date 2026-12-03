@@ -158,6 +158,12 @@ input[type=search],select{font:inherit;font-size:13px;padding:6px 10px;border:1p
       <div class="sub" id="cGscTxt"></div>
       <div style="display:grid;gap:8px;margin-top:8px"><input id="gId" placeholder="ID de cliente de Google (OAuth, app de escritorio)"><input id="gSec" type="password" placeholder="Secreto del cliente (si Google te dio uno)" autocomplete="off">
       <div style="display:flex;gap:8px"><button class="btn" id="gOn" type="button">Conectar</button><button class="btn" id="gTest" type="button">Probar</button><button class="btn" id="gOff" type="button">Desconectar</button></div></div></section>
+    <section id="cBing"><h2 style="font-size:14px">Bing Webmaster Tools <span class="tag" id="cBingTag"></span></h2>
+      <div class="sub">Qué suma: las consultas por las que Bing muestra tu sitio, clasificadas por intención. Bing actualiza estos datos una vez por semana. Solo lectura.</div>
+      <details><summary class="sub">Cómo conseguir la clave</summary><ol class="sub"><li>Entrá a Bing Webmaster Tools con tu cuenta y agregá y verificá tu sitio (podés importarlo desde Search Console).</li><li>Arriba a la derecha: Configuración → Acceso a la API.</li><li>Aceptá los términos, tocá «Clave de API» y «Generar clave de API». Solo se puede generar una por usuario; sirve para todos tus sitios.</li><li>Pegala acá, tocá Guardar y después Probar.</li></ol></details>
+      <div class="sub" id="cBingTxt"></div>
+      <div style="display:flex;gap:8px;margin-top:8px"><input id="bingKey" type="password" placeholder="Clave de la API de Bing" style="flex:1" autocomplete="off"><button class="btn" id="bingSave" type="button">Guardar</button></div>
+      <div style="display:flex;gap:8px;margin-top:8px"><button class="btn" id="bingTest" type="button">Probar</button><button class="btn" id="bingDel" type="button">Quitar</button></div></section>
     <section><h2 style="font-size:14px">Lo que esta app no hace</h2>
       <div class="sub">No inicia sesión en sitios ajenos ni audita páginas detrás de un login: ve el sitio como lo ve Google, de forma pública. Google Sheets y las cuentas de servicio solo se usan en el modo GitHub Actions y se guardan en los Secrets del repositorio, no acá.</div></section>
     <div id="connMsg" class="sub" role="status"></div>
@@ -617,13 +623,18 @@ function geoCard(wb){
 }
 function kwCard(wb){
   const R=wb&&(wb["Palabras clave"]||wb.Palabras_clave);
-  const c=card("",el("h2",{text:"Palabras clave e intención"}),el("div",{class:"sub",text:"Qué buscan, con qué intención y dónde está la oportunidad. Las consultas vienen de Search Console; la intención se clasifica por palabras (heurística: mirá la señal)."}));
+  const c=card("",el("h2",{text:"Palabras clave e intención"}),el("div",{class:"sub",text:"Qué buscan, con qué intención y dónde está la oportunidad. Las consultas vienen de Search Console (y de Bing, si lo conectaste); la intención se clasifica por palabras (heurística: mirá la señal)."}));
   if(!R||!R.rows.length){c.append(el("div",{class:"empty",text:"Aparece después de la próxima auditoría. Para ver consultas reales conectá Search Console en Conexiones."}));return c;}
   const sum=R.rows.filter(r=>r.tipo==="resumen"),qs=R.rows.filter(r=>r.tipo==="consulta");
   c.append(el("div",{class:"tablewrap"},el("table",{},el("thead",{},el("tr",{},el("th",{text:"Intención"}),...["Consultas","Impresiones","Clics","Páginas del sitio"].map(h=>el("th",{class:"num",text:h})))),
     el("tbody",{},...sum.map(r=>{const m=(r.hallazgo||"").match(/(\d+) consultas · (\d+)/)||[];
       return el("tr",{},el("td",{text:r.consulta}),el("td",{class:"num",text:m[1]||"0"}),el("td",{class:"num",text:fmt(num(r.impresiones))}),el("td",{class:"num",text:fmt(num(r.clics))}),el("td",{class:"num",text:m[2]||"0"}));})))));
   const opp=qs.filter(r=>r.hallazgo&&r.hallazgo!=="marca").slice(0,15);
+  const bq=R.rows.filter(r=>r.tipo==="consulta_bing");
+  if(bq.length){const bo=bq.filter(r=>r.hallazgo&&r.hallazgo!=="marca").slice(0,10);
+    c.append(el("h2",{style:"font-size:14px;margin-top:14px",text:"Bing: "+(bo.length?"dónde actuar primero":"sin oportunidades claras")}));
+    if(bo.length)c.append(el("div",{class:"tablewrap"},el("table",{},el("thead",{},el("tr",{},el("th",{text:"Consulta"}),el("th",{text:"Intención"}),el("th",{class:"num",text:"Impr."}),el("th",{class:"num",text:"Pos."}),el("th",{text:"Hallazgo"}),el("th",{text:"Qué hacer"}))),
+      el("tbody",{},...bo.map(r=>el("tr",{},el("td",{text:r.consulta}),el("td",{title:"señal: "+(r.senal||"—"),text:r.intencion}),el("td",{class:"num",text:fmt(num(r.impresiones))}),el("td",{class:"num",text:fmt(num(r.posicion),1)}),el("td",{text:r.hallazgo}),el("td",{text:r.que_hacer})))))));}
   if(!qs.length){c.append(el("div",{class:"empty",text:"Sin consultas reales todavía. La tabla de arriba muestra qué intención cubren las páginas de tu sitio."}));return c;}
   c.append(el("h2",{style:"font-size:14px;margin-top:14px",text:opp.length?"Dónde actuar primero":"Sin oportunidades claras con los datos actuales"}));
   if(opp.length)c.append(el("div",{class:"tablewrap"},el("table",{},el("thead",{},el("tr",{},el("th",{text:"Consulta"}),el("th",{text:"Intención"}),el("th",{class:"num",text:"Impr."}),el("th",{class:"num",text:"Pos."}),el("th",{text:"Hallazgo"}),el("th",{text:"Qué hacer"}))),
@@ -705,6 +716,8 @@ function fillConns(){
   const a=S.aj||{},c=a.conexiones||{};
   connState($("#cPsiTag"),$("#cPsiTxt"),a.psi,c.psi,"Sin clave guardada.","Hay una clave guardada en tu computadora. Tocá Probar para confirmar que funciona.");
   connState($("#cGscTag"),$("#cGscTxt"),a.google,c.google,"Sin conectar.","Conectado. Tocá Probar para ver a qué propiedades tenés acceso.");
+  connState($("#cBingTag"),$("#cBingTxt"),a.bing,c.bing,"Sin clave guardada.","Hay una clave guardada en tu computadora. Tocá Probar para confirmar que funciona.");
+  $("#bingTest").hidden=$("#bingDel").hidden=!a.bing;
   $("#psiTest").hidden=$("#psiDel").hidden=!a.psi;$("#gTest").hidden=$("#gOff").hidden=!a.google;
 }
 async function pollTasks(){
@@ -734,9 +747,12 @@ $("#jsInstall").addEventListener("click",async()=>{try{await api("/api/browser/i
 $("#psiSave").addEventListener("click",async()=>{try{const j=await api("/api/settings",{psi_key:$("#psiKey").value});$("#psiKey").value="";S.aj=j.ajustes;fillSettings();$("#connMsg").textContent="Guardado. Tocá Probar para confirmar que funciona.";}catch(e){$("#connMsg").textContent=e.message;}});
 $("#gOn").addEventListener("click",async()=>{try{await api("/api/google/connect",{client_id:$("#gId").value,client_secret:$("#gSec").value});$("#connMsg").textContent="Se abrió el navegador: aceptá el permiso de lectura.";pollTasks();}catch(e){$("#connMsg").textContent=e.message;}});
 $("#gOff").addEventListener("click",async()=>{await api("/api/google/disconnect",{});const j=await api("/api/tasks");S.aj=j.ajustes;fillSettings();$("#connMsg").textContent="Desconectado.";});
+$("#bingSave").addEventListener("click",async()=>{try{const j=await api("/api/settings",{bing_key:$("#bingKey").value});$("#bingKey").value="";S.aj=j.ajustes;fillSettings();$("#connMsg").textContent="Guardado. Tocá Probar para confirmar que funciona.";}catch(e){$("#connMsg").textContent=e.message;}});
+$("#bingDel").addEventListener("click",async()=>{try{const j=await api("/api/settings",{bing_key:""});S.aj=j.ajustes;fillSettings();$("#connMsg").textContent="Clave quitada.";}catch(e){$("#connMsg").textContent=e.message;}});
 $("#psiDel").addEventListener("click",async()=>{try{const j=await api("/api/settings",{psi_key:""});S.aj=j.ajustes;fillSettings();$("#connMsg").textContent="Clave quitada.";}catch(e){$("#connMsg").textContent=e.message;}});
 async function testConn(which){try{await api("/api/connections/test",{which});$("#connMsg").textContent="Probando…";pollTasks();}catch(e){$("#connMsg").textContent=e.message;}}
 $("#psiTest").addEventListener("click",()=>testConn("psi"));$("#gTest").addEventListener("click",()=>testConn("google"));
+$("#bingTest").addEventListener("click",()=>testConn("bing"));
 $("#conns").addEventListener("click",()=>{fillSettings();$("#connMsg").textContent="";$("#connDlg").showModal();});
 $("#connClose").addEventListener("click",()=>$("#connDlg").close());
 

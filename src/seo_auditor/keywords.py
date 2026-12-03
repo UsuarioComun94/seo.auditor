@@ -147,10 +147,22 @@ def _pairs_by_query(result: CrawlResult) -> dict[str, list[dict]]:
     return by
 
 
+def _finding(intent: str, imp: int, pos: float, ctr: float) -> tuple[str, str]:
+    """Hallazgo de una consulta según su intención, impresiones, posición y CTR."""
+    from .gsc import expected_ctr
+    if intent == "navegacional":
+        return "marca", "Búsquedas de tu marca: deberías estar primero. Si no, revisá el title de la portada."
+    if imp >= LOW_CTR_MIN_IMPRESSIONS and 0 < pos <= 10 and ctr < expected_ctr(pos) / 2:
+        return "ctr bajo", "Te ven pero no te eligen: reescribí el title y la meta description con esta búsqueda y un beneficio concreto."
+    if 4 <= pos <= 15 and imp >= OPPORTUNITY_MIN_IMPRESSIONS:
+        return "oportunidad", "Estás cerca de la primera página: reforzá title y H1 con esta búsqueda, ampliá el contenido y enlazá hacia la página desde otras."
+    if pos > 15 and imp >= FAR_MIN_IMPRESSIONS:
+        return "lejos", "Google te relaciona pero estás lejos: creá o ampliá una página dedicada a esta búsqueda."
+    return "", ""
+
+
 def analyze(result: CrawlResult) -> dict:
     """Devuelve {'consultas': [...], 'paginas': [...], 'resumen': [...]} listo para la pestaña y el panel."""
-    from .gsc import expected_ctr
-    from .urls import canon_key
     brand = brand_tokens(result)
     crawled = _crawled(result)
     pairs = _pairs_by_query(result)
@@ -160,15 +172,7 @@ def analyze(result: CrawlResult) -> dict:
         imp, pos = r["impressions"], r["position"]
         top = (pairs.get(r["key"]) or [None])[0]
         page = top["page"] if top else ""
-        finding, action = "", ""
-        if intent == "navegacional":
-            finding, action = "marca", "Búsquedas de tu marca: deberías estar primero. Si no, revisá el title de la portada."
-        elif imp >= LOW_CTR_MIN_IMPRESSIONS and 0 < pos <= 10 and r["ctr"] < expected_ctr(pos) / 2:
-            finding, action = "ctr bajo", "Te ven pero no te eligen: reescribí el title y la meta description con esta búsqueda y un beneficio concreto."
-        elif 4 <= pos <= 15 and imp >= OPPORTUNITY_MIN_IMPRESSIONS:
-            finding, action = "oportunidad", "Estás cerca de la primera página: reforzá title y H1 con esta búsqueda, ampliá el contenido y enlazá hacia la página desde otras."
-        elif pos > 15 and imp >= FAR_MIN_IMPRESSIONS:
-            finding, action = "lejos", "Google te relaciona pero estás lejos: creá o ampliá una página dedicada a esta búsqueda."
+        finding, action = _finding(intent, imp, pos, r["ctr"])
         ps = pairs.get(r["key"], [])
         total = sum(x["impressions"] for x in ps)
         if len(ps) >= 2 and total >= CANNIBAL_MIN_TOTAL:
@@ -207,6 +211,21 @@ def analyze(result: CrawlResult) -> dict:
             "_all": queries}
 
 
+def analyze_bing(result: CrawlResult) -> list[dict]:
+    """Consultas de Bing Webmaster clasificadas igual que las de Search Console (sin página: Bing no la entrega acá)."""
+    brand = brand_tokens(result)
+    out = []
+    for r in result.bing.get("queries", []):
+        intent, sign = classify(r["key"], brand)
+        finding, action = _finding(intent, r["impressions"], r["position"], r["ctr"])
+        out.append({"consulta": r["key"], "intencion": intent, "senal": sign, "clics": r["clicks"],
+                    "impresiones": r["impressions"], "ctr": r["ctr"], "posicion": r["position"], "pagina": "",
+                    "hallazgo": finding, "que_hacer": action.replace("Google", "Bing")})
+    prio = {"oportunidad": 0, "ctr bajo": 1, "lejos": 2, "": 3, "marca": 4}
+    out.sort(key=lambda q: (prio.get(q["hallazgo"], 3), -q["impresiones"]))
+    return out
+
+
 def keyword_signals(em, result: CrawlResult, pages: dict) -> None:
     """KW-001 (canibalización) y KW-002 (intención desalineada). Solo con consultas+páginas de Search Console."""
     if not result.gsc.get("pairs"):
@@ -235,4 +254,7 @@ def tab_rows(result: CrawlResult, columns: list[str]) -> list[list]:
         row(tipo="consulta", periodo=period, **{k: v for k, v in q.items() if not k.startswith("_")})
     for p in data["paginas"]:
         row(tipo="pagina", periodo=period, **p)
+    bing_period = f"{result.bing.get('start', '')} a {result.bing.get('end', '')}" if result.bing else ""
+    for q in analyze_bing(result)[:MAX_QUERY_ROWS]:
+        row(tipo="consulta_bing", periodo=bing_period, **q)
     return rows

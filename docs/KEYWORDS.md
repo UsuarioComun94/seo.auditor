@@ -8,7 +8,7 @@
 | Qué página recibe cada búsqueda | Search Console (consulta + página) | Hecho |
 | Qué intención cubre cada página de tu sitio | El rastreo: title y ruta de cada página | Hecho |
 | Intención de cada búsqueda | Reglas por palabras en español e inglés (abajo) | Hecho |
-| Consultas de Bing | Bing Webmaster Tools (clave de API gratuita; métodos `GetQueryStats`, `GetPageQueryStats`) | Propuesto, sin hacer |
+| Consultas de Bing | Bing Webmaster Tools (clave de API gratuita; método `GetQueryStats`) | Hecho (0.4.1). Probado contra un servidor que imita el formato documentado; falta probarlo con una clave real |
 
 ## Cómo se clasifica la intención
 
@@ -28,6 +28,18 @@ Las coincidencias son por palabra entera («top» no se activa dentro de «topog
 la disparó. Es una heurística transparente, no una verdad: sirve para ordenar y detectar desajustes. Se equivoca con
 consultas ambiguas (por ejemplo «cómo comprar» queda como transaccional) y no entiende marcas ni productos que no conoce.
 Las páginas se clasifican igual por su title y su ruta (`/blog/` cuenta como informacional).
+
+## Bing Webmaster Tools (opcional)
+
+1. En Bing Webmaster Tools agregá y verificá tu sitio (se puede importar desde Search Console).
+2. Configuración → Acceso a la API → Generar clave de API (una por usuario; sirve para todos tus sitios).
+3. En la app: Conexiones → Bing Webmaster Tools → pegar, Guardar, Probar.
+
+La clave se guarda solo en tu computadora (`bing.key`) y nunca vuelve a mostrarse. En cada auditoría de un sitio propio o
+de cliente, si el dominio está verificado en tu cuenta de Bing, se traen sus consultas de los últimos 28 días, se clasifican
+con las mismas reglas y salen en la pestaña «Palabras clave» (tipo `consulta_bing`) y en el panel. Límites: Bing actualiza
+los datos por semana, no entrega la página que recibe cada consulta (por eso no hay canibalización ni desalineación para
+Bing) y no genera reglas ni puntaje: es una lista de trabajo. Si el sitio no está verificado, la auditoría sigue sin esos datos.
 
 ## Qué detecta
 

@@ -52,6 +52,11 @@ def apply_env(ws: LocalWorkspace) -> None:
     key = ws.root / "pagespeed.key"
     if key.exists():
         os.environ["PSI_API_KEY"] = key.read_text(encoding="utf-8").strip()
+    bkey = ws.root / "bing.key"
+    if bkey.exists():
+        os.environ["BING_API_KEY"] = bkey.read_text(encoding="utf-8").strip()
+    else:
+        os.environ.pop("BING_API_KEY", None)
 
 
 def update_alerts(ws: LocalWorkspace) -> dict:
@@ -325,7 +330,7 @@ def make_handler(ws: LocalWorkspace, runner: Runner, token: str, port: int, jobs
                 return self._json(200, {"ok": True})
             if path == "/api/connections/test":
                 which = str(data.get("which", ""))
-                if which not in ("psi", "google"):
+                if which not in ("psi", "google", "bing"):
                     return self._json(400, {"error": "conexión desconocida"})
                 apply_env(ws)
                 if not jobs.start(f"prueba {which}", lambda: _test_connection(ws, which)):
@@ -380,6 +385,19 @@ def make_handler(ws: LocalWorkspace, runner: Runner, token: str, port: int, jobs
                     os.environ.pop("PSI_API_KEY", None)
             if "psi_key" in d:
                 _forget_test(ws, "psi")
+            if "bing_key" in d:
+                key = str(d["bing_key"]).strip()
+                if len(key) > 200 or any(c.isspace() for c in key):
+                    return self._json(400, {"error": "La clave de Bing no parece válida."})
+                path = ws.root / "bing.key"
+                if key:
+                    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+                    with os.fdopen(fd, "w", encoding="utf-8") as fh:
+                        fh.write(key)
+                else:
+                    path.unlink(missing_ok=True)
+                    os.environ.pop("BING_API_KEY", None)
+                _forget_test(ws, "bing")
             self._json(200, {"ok": True, "ajustes": _settings(ws)})
 
         def _save_site(self, d: dict) -> None:
@@ -454,6 +472,17 @@ def _test_connection(ws: LocalWorkspace, which: str) -> tuple[bool, str]:
                 raise RuntimeError("No hay clave guardada.")
             PsiClient(key, timeout=90, retries=0).lab("https://example.com/")
             ok, msg = True, "La clave funciona: PageSpeed respondió."
+        elif which == "bing":
+            from seo_auditor.bing import BingClient
+            path = ws.root / "bing.key"
+            key = path.read_text(encoding="utf-8").strip() if path.exists() else ""
+            if not key:
+                raise RuntimeError("No hay clave guardada.")
+            sites = BingClient(key, timeout=30).sites()
+            ok = True
+            ver = [x["url"] for x in sites if x["verificado"]]
+            msg = ("Clave válida. Sitios verificados en Bing: " + ", ".join(ver[:8]) + (" …" if len(ver) > 8 else "")
+                   if ver else "Clave válida, pero no tenés sitios verificados en Bing Webmaster Tools.")
         else:
             from seo_auditor.gsc_oauth import ApiError, OAuthError, RestGscService, TokenStore
             try:
@@ -476,7 +505,7 @@ def _settings(ws: LocalWorkspace) -> dict:
     from seo_auditor.gsc_oauth import TokenStore
     return {"programacion": _read_json(ws.root / "programacion.json", {"enabled": False}),
             "navegador": browser.installed(ws.root), "navegador_usado": browser.available(ws.root), "google": TokenStore(ws.root).load() is not None,
-            "psi": (ws.root / "pagespeed.key").exists(), "dias": scheduler.DAYS,
+            "psi": (ws.root / "pagespeed.key").exists(), "bing": (ws.root / "bing.key").exists(), "dias": scheduler.DAYS,
             "conexiones": _conexiones(ws)}
 
 

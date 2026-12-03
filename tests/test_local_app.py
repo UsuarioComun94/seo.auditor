@@ -161,6 +161,27 @@ def test_connections_test_psi_and_google(app, monkeypatch):
     assert "google" not in json.loads(call(srv, token, "/api/tasks")[1])["ajustes"]["conexiones"]
 
 
+def test_connections_test_bing(app, monkeypatch):
+    from seo_auditor import bing
+    srv, token, ws = app
+    assert call(srv, token, "/api/connections/test", {"which": "bing"})[0] == 200
+    j = _wait_job(srv, token, "prueba bing")
+    assert j["ajustes"]["conexiones"]["bing"]["ok"] is False and "clave" in j["ajustes"]["conexiones"]["bing"]["msg"]
+    assert call(srv, token, "/api/settings", {"bing_key": "con espacio"})[0] == 400
+    monkeypatch.setattr(bing.BingClient, "sites", lambda self: [{"url": "https://a.com/", "verificado": True}] if self.key == "KEYBING" else [])
+    assert call(srv, token, "/api/settings", {"bing_key": "KEYBING"})[0] == 200
+    assert (ws.root / "bing.key").read_text() == "KEYBING"
+    if os.name == "posix":
+        assert (ws.root / "bing.key").stat().st_mode & 0o077 == 0
+    assert call(srv, token, "/api/connections/test", {"which": "bing"})[0] == 200
+    j = _wait_job(srv, token, "prueba bing")
+    assert j["ajustes"]["conexiones"]["bing"]["ok"] and "https://a.com/" in j["ajustes"]["conexiones"]["bing"]["msg"]
+    assert j["ajustes"]["bing"] is True and "KEYBING" not in json.dumps(j)
+    assert call(srv, token, "/api/settings", {"bing_key": ""})[0] == 200
+    st = json.loads(call(srv, token, "/api/tasks")[1])["ajustes"]
+    assert "bing" not in st["conexiones"] and st["bing"] is False
+
+
 def test_conexiones_file_concurrent_read_write_never_raises(tmp_path):
     import threading
     from seo_auditor.local import LocalWorkspace
