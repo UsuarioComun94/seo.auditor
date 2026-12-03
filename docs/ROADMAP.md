@@ -51,3 +51,19 @@ Sitio local con páginas de ~700 palabras, 15 enlaces internos cada una, sin pau
 - Las reglas crecen más que lineal (6 veces más páginas, ~20 veces más tiempo). Con 10 000 páginas se estiman ~90 s: aceptable, pero conviene revisar qué regla domina antes de prometer sitios muy grandes.
 - En un sitio real pesa más la pausa de cortesía entre pedidos (`delay_seconds`) que el cómputo: con 1 s por pedido, 3 000 páginas son ~50 minutos.
 - Medido solo en un servidor local: no incluye latencia real, errores intermitentes ni bloqueos.
+
+### Validación en sitios reales (2026-12-02, GitHub Actions)
+
+Se auditaron 3 sitios reales (2 propios y 1 de competencia) con el workflow `Validación en sitios reales`
+(`validacion/sitios.txt`, `scripts/validacion.py`). Resultado:
+
+| Hallazgo de la validación | Qué era | Qué se hizo |
+|---|---|---|
+| ONP-006 «imagen sin alt» en 12 páginas | **Falso positivo**: un píxel de Facebook dentro de `<noscript>` | Los píxeles de seguimiento y las imágenes de 1x1 o dentro de `<noscript>` ya no cuentan |
+| Puntaje 15 y 13,5 en sitios sin problemas altos ni críticos | **Calibración mala**: la suma lineal por página contaba un mismo problema decenas de veces | Puntaje v2: cada regla cuesta como máximo su peso. Los mismos sitios quedan en ~63 y ~67 (provisorio) |
+| Página casi sin texto con un iframe | Hallazgo **real** que no existía como regla | Nueva ONP-007 (baja); excluye videos, mapas, reservas conocidas y los marcos internos de Google Sites |
+| ONP-007 en la portada de Google Sites | **Falso positivo** propio: el iframe era `gstatic.com`, infraestructura de Google | Se excluyó `gstatic.com` |
+| Títulos repetidos entre `/` y `/en/` | **Real**: la versión en inglés copia el título en español | Sin cambio de regla; ya no infla el puntaje |
+
+Quedan abiertos: confirmar WHT-002 (portada sin datos estructurados) y la ausencia de H1 en archivos de WordPress
+con más sitios, y repetir la validación con 5 a 10 sitios antes de dar el puntaje por calibrado.

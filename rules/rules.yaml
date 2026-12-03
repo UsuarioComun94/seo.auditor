@@ -145,7 +145,7 @@ rules:
   - id: ONP-007
     name: content_in_iframe
     category: onpage
-    severity: medium
+    severity: low
     hat: white
     modes: [own, client, competitor]
     phase: 8

@@ -15,7 +15,7 @@ MAX_REDIRECT_HOPS = 10
 IFRAME_MAX_WORDS = 80
 _MEDIA_EMBED_RE = re.compile(
     r"youtube(?:-nocookie)?\.com|youtu\.be|vimeo\.com|google\.[a-z.]+/maps|maps\.google|recaptcha|spotify\.com|"
-    r"soundcloud\.com|calendly\.com|facebook\.com/plugins|instagram\.com/p/|tiktok\.com|player\.", re.I)
+    r"soundcloud\.com|calendly\.com|gstatic\.com|facebook\.com/plugins|instagram\.com/p/|tiktok\.com|player\.", re.I)
 
 RECOMMENDATIONS = {
     "TECH-001": "Corregir o quitar el enlace, o redirigir la URL rota (301) a su equivalente más cercano.",

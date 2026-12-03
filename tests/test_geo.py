@@ -231,6 +231,8 @@ def test_onp007_content_inside_iframe_and_legit_counterparts():
     assert not ids(issues, "ONP-007")
     _, issues = run([pg(500, ["https://docs.google.com/x"])])                  # mucho texto propio + un embed
     assert not ids(issues, "ONP-007")
+    _, issues = run([pg(16, ["https://www.gstatic.com/atari/embeds/abc"])])  # marco interno de Google Sites
+    assert not ids(issues, "ONP-007")
     _, issues = run([pg(16, [])])
     assert not ids(issues, "ONP-007")
 
