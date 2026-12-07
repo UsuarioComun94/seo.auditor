@@ -16,6 +16,8 @@ Meta: una app que se instala, audita en tu computadora, guarda el historial, mue
 | 10 | **GEO**: matriz de bots de IA y reglas GEO-001..006 ([GEO.md](GEO.md)) | Hecha (v0.3.7) |
 | 11 | **Conexiones**: panel de PageSpeed y Search Console con estado y prueba real | Hecha (v0.3.8); Google real sin probar |
 | 12 | Calibrar el puntaje con casos reales y firmar los instaladores | Pendiente: necesita datos de más sitios y certificados de pago |
+| 13 | **Palabras clave**: intención de cada consulta, oportunidades, canibalización e intención desalineada (KW-001/002), con sección en el PDF ([KEYWORDS.md](KEYWORDS.md)) | Hecha (v0.4.0 y 0.4.2); falta probarla con Search Console real |
+| 14 | **Bing Webmaster Tools**: consultas de Bing con clave gratuita, en Conexiones | Hecha (v0.4.1); probada con un servidor simulado, falta una clave real |
 
 Decisiones de diseño:
 - Los dos modos (GitHub+Sheets y local) usan **el mismo motor y el mismo formato de datos**, así que un cambio de reglas vale para ambos.
@@ -32,7 +34,7 @@ Las prioridades 1 a 4 definen si la versión es estable; 5 a 7, si se puede entr
 | 1 | Validar con 5 a 10 sitios reales contra Search Console o revisión manual | Falsos positivos medidos por regla; reglas ruidosas corregidas o bajadas de gravedad | Pendiente: faltan los sitios y saber cuáles son propios o de clientes |
 | 2 | Calibrar el puntaje con esos casos | El puntaje ordena los sitios como lo haría un auditor humano | Pendiente (depende de 1) |
 | 3 | Probar en Windows real: Edge, instalador, actualización, aviso de «resultados falsos» | «Probar navegador» en verde y una auditoría completa sin intervención | Pendiente: solo se puede probar en tu PC |
-| 4 | Probar Google real (Search Console con tu cuenta) | Propiedades listadas y datos en el panel | Pendiente |
+| 4 | Probar Google y Bing reales (Search Console con tu cuenta; clave de Bing) | Propiedades listadas y datos en el panel, incluida la tarjeta de palabras clave | Pendiente |
 | 5 | Firmar el ejecutable | Instala sin advertencia de «editor desconocido» | Pendiente: certificado de pago |
 | 6 | Robustez: sitios grandes, errores intermitentes, bloqueos, macOS real | Sin cuelgues; límites claros de tiempo y memoria | Parcial: ver medición abajo |
 | 7 | Licencia con titular definido, guía para clientes, PDF entregable | Un cliente lo usa sin ayuda | Pendiente |

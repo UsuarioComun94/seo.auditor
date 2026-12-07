@@ -198,6 +198,27 @@ def build_pdf(book: dict, out_path: str | Path, site: str = "", panel: dict | No
                            f"{_num(r.get('tbt_ms')) or 0:.0f} ms", r.get("cls", "")] for r in runp[:10]],
                          [A4[0] - 40 * mm - 190, 45, 45, 50, 50], styles)]
 
+    kw = _rows(book, "Palabras clave")
+    kw_sum = [r for r in kw if r.get("tipo") == "resumen"]
+    kw_opp = [r for r in kw if r.get("tipo") in ("consulta", "consulta_bing") and r.get("hallazgo") not in ("", "marca", None)]
+    if kw_sum or kw_opp:
+        story.append(_p("Palabras clave e intención", h2))
+        story.append(_p("La intención se clasifica por palabras (heurística). Las consultas vienen de Search Console y, si está conectado, de Bing.", sub))
+        if kw_sum:
+            story.append(_table(["Intención", "Impresiones", "Clics", "Detalle"],
+                                [[r.get("consulta"), r.get("impresiones"), r.get("clics"), r.get("hallazgo")] for r in kw_sum],
+                                [90, 65, 45, A4[0] - 40 * mm - 200], styles, align_right=(1, 2)))
+        if kw_opp:
+            story += [_p("Dónde actuar primero", sub),
+                      _table(["Consulta", "Fuente", "Impr.", "Pos.", "Hallazgo"],
+                             [[r.get("consulta"), "Bing" if r.get("tipo") == "consulta_bing" else "Google", r.get("impresiones"),
+                               r.get("posicion"), r.get("hallazgo")] for r in kw_opp[:12]],
+                             [A4[0] - 40 * mm - 200, 45, 40, 40, 75], styles, align_right=(2, 3))]
+            tips = {r.get("hallazgo"): r.get("que_hacer") for r in kw_opp if r.get("que_hacer")}
+            for kind, tip in list(tips.items())[:5]:
+                story.append(_p(f"{kind}: {tip}", body))
+        story.append(_p("No incluye volumen de búsqueda de palabras nuevas, dificultad ni competencia: eso exige herramientas pagas.", sub))
+
     story.append(_p("Señales de riesgo", h2))
     if risk:
         groups = (("Posible compromiso o ataque al sitio", "ATK"), ("Zona gris (alternativa segura)", "GRY"),

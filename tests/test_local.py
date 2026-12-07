@@ -60,3 +60,24 @@ def test_pdf_handles_odd_characters_and_single_run(tmp_path):
                                  "rows": [["r", "2026-01-01T00:00:00Z", "https://x.test/", "own", 1, 0, 1, 0, 0, 80, "", "Ñandú → 日本"]]}}}
     out = build_pdf(book, tmp_path / "a" / "b.pdf", site="x<&>")
     assert out.exists()
+
+
+def test_pdf_includes_keywords_section(tmp_path):
+    cols = ["tipo", "consulta", "intencion", "senal", "clics", "impresiones", "ctr", "posicion", "pagina", "hallazgo", "que_hacer", "periodo"]
+    book = {"tabs": {
+        "Resumen": {"columns": ["run_id", "fecha_utc", "dominio", "modo", "urls_rastreadas", "criticos", "altos", "medios", "bajos",
+                                "puntaje", "delta_puntaje_vs_anterior", "plataforma"],
+                    "rows": [["r", "2026-01-01T00:00:00Z", "https://x.test/", "own", 1, 0, 1, 0, 0, 80, "", "WordPress"]]},
+        "Palabras clave": {"columns": cols, "rows": [
+            ["resumen", "transaccional", "transaccional", "", 5, 200, "", 7.0, "", "2 consultas · 1 páginas del sitio", "", "x"],
+            ["consulta", "cotizar seo córdoba", "transaccional", "cotizar", 1, 120, 0.01, 6.5, "", "oportunidad", "Reforzá el title", "x"],
+            ["consulta_bing", "qué es el seo", "informacional", "qué es", 0, 50, 0, 20.0, "", "lejos", "Creá una página", "x"]]}}}
+    out = build_pdf(book, tmp_path / "k.pdf", site="x")
+    text = ""
+    try:
+        from pypdf import PdfReader
+        text = " ".join(p.extract_text() for p in PdfReader(str(out)).pages)
+    except ImportError:
+        import subprocess
+        text = subprocess.run(["pdftotext", str(out), "-"], capture_output=True, text=True).stdout
+    assert "Palabras clave" in text and "cotizar seo" in text and "Bing" in text
