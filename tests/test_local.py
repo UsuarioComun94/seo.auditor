@@ -73,11 +73,6 @@ def test_pdf_includes_keywords_section(tmp_path):
             ["consulta", "cotizar seo córdoba", "transaccional", "cotizar", 1, 120, 0.01, 6.5, "", "oportunidad", "Reforzá el title", "x"],
             ["consulta_bing", "qué es el seo", "informacional", "qué es", 0, 50, 0, 20.0, "", "lejos", "Creá una página", "x"]]}}}
     out = build_pdf(book, tmp_path / "k.pdf", site="x")
-    text = ""
-    try:
-        from pypdf import PdfReader
-        text = " ".join(p.extract_text() for p in PdfReader(str(out)).pages)
-    except ImportError:
-        import subprocess
-        text = subprocess.run(["pdftotext", str(out), "-"], capture_output=True, text=True).stdout
+    from pypdf import PdfReader
+    text = " ".join(p.extract_text() for p in PdfReader(str(out)).pages)
     assert "Palabras clave" in text and "cotizar seo" in text and "Bing" in text
