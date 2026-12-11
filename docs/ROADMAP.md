@@ -17,7 +17,8 @@ Meta: una app que se instala, audita en tu computadora, guarda el historial, mue
 | 11 | **Conexiones**: panel de PageSpeed y Search Console con estado y prueba real | Hecha (v0.3.8); Google real sin probar |
 | 12 | Calibrar el puntaje con casos reales y firmar los instaladores | Pendiente: necesita datos de más sitios y certificados de pago |
 | 13 | **Palabras clave**: intención de cada consulta, oportunidades, canibalización e intención desalineada (KW-001/002), con sección en el PDF ([KEYWORDS.md](KEYWORDS.md)) | Hecha (v0.4.0 y 0.4.2); falta probarla con Search Console real |
-| 15 | **Tablero de Search Console** (tarjetas con comparación, evolución diaria, tablas con barras, dispositivos, países y posiciones) ([APP.md](APP.md)) | Hecha (v0.5.0); probada en navegador real con datos simulados, falta con Google real |
+| 16 | **Tablero «Búsqueda en Google» estilo Looker Studio**: tema oscuro, 6 pestañas, filtros, 16 meses de historia, Δ contra período anterior ([APP.md](APP.md)) | Hecha (v0.6.0); probada en navegador real con datos simulados, falta con Google real |
+| 15 | **Tablero de Search Console** (primera versión, reemplazada por la etapa 16) (tarjetas con comparación, evolución diaria, tablas con barras, dispositivos, países y posiciones) ([APP.md](APP.md)) | Hecha (v0.5.0); probada en navegador real con datos simulados, falta con Google real |
 | 14 | **Bing Webmaster Tools**: consultas de Bing con clave gratuita, en Conexiones | Hecha (v0.4.1); probada con un servidor simulado, falta una clave real |
 
 Decisiones de diseño:

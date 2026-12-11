@@ -217,8 +217,14 @@ def test_expected_ctr_curve_and_fetch_window():
 
     out = fetch(Svc(), "sc-domain:x.com", today=date(2026, 11, 27))
     assert (out["start"], out["end"]) == ("2026-10-28", "2026-11-24")     # 28 días, sin los últimos 3
-    assert [b["dimensions"] for _, b in Svc.bodies] == [["page"], ["query"], ["query", "page"], ["date"], ["device"], ["country"]]
-    assert out["pages"][0]["key"] == "k"
+    assert [b["dimensions"] for _, b in Svc.bodies] == [["page"], ["query"], ["query", "page"], ["date"], ["device"], ["country"],
+                                                         ["date"], ["date", "device"], ["date", "country"],
+                                                         ["query"], ["page"], ["country"]]
+    hist = Svc.bodies[6][1]
+    assert hist["startDate"] == "2025-08-02" and hist["endDate"] == "2026-11-24"     # ~16 meses
+    prev = Svc.bodies[9][1]
+    assert (prev["startDate"], prev["endDate"]) == ("2026-09-30", "2026-10-27")      # los 28 días anteriores
+    assert out["pages"][0]["key"] == "k" and out["device_month"] == []               # filas de 1 clave no son mensuales
 
     class Boom:
         def searchanalytics(self):
@@ -316,7 +322,8 @@ def test_panel_run_writes_performance_and_search_console(monkeypatch, fixture_se
     out = capsys.readouterr()
     s1 = svc.books["S1"]
     assert len(s1["Rendimiento"]) >= 2 and s1["Rendimiento"][1][2] == base     # fila 1 reservada al encabezado
-    assert [r[0] for r in s1["Search Console"][1:]] == ["pagina", "consulta", "fecha", "dispositivo", "pais"]
+    assert [r[0] for r in s1["Search Console"][1:]] == ["pagina", "consulta", "fecha", "dispositivo", "pais", "historia",
+                                                        "consulta_prev", "pagina_prev", "pais_prev"]
     estados = {r[ICOLS.index("regla_id")] for r in s1["Issues"][1:]}
     assert {"PERF-001", "PERF-004", "GSC-002"} <= estados
     bcols = next(t["columns"] for t in SCHEMA["panel"]["tabs"] if t["name"] == "Benchmark")
@@ -388,3 +395,24 @@ def test_gsc_fetch_adds_trend_devices_countries_and_survives_their_failure():
     assert out["dates"][0]["key"] == "2026-11-01" and out["devices"][0]["key"] == "MOBILE" and out["countries"][0]["key"] == "arg"
     bad = fetch(Svc(fail_extras=True), "sc-domain:x.com", today=_d(2026, 11, 27))
     assert bad["dates"] == bad["devices"] == bad["countries"] == [] and bad["queries"]
+
+
+def test_monthly_series_aggregate_by_month_and_weighted_position():
+    from seo_auditor.gsc import _monthly
+
+    rows = [{"keys": ["2026-10-01", "MOBILE"], "clicks": 2, "impressions": 100, "position": 4},
+            {"keys": ["2026-10-02", "MOBILE"], "clicks": 3, "impressions": 300, "position": 8},
+            {"keys": ["2026-11-01", "MOBILE"], "clicks": 1, "impressions": 50, "position": 2},
+            {"keys": ["x"], "clicks": 9, "impressions": 9, "position": 1}]
+
+    class Svc:
+        def searchanalytics(self):
+            return self
+
+        def query(self, siteUrl, body):
+            return type("E", (), {"execute": lambda s: {"rows": rows}})()
+
+    out = _monthly(Svc(), "p", ["date", "device"], "2026-10-01", "2026-11-30")
+    assert [r["key"] for r in out] == ["2026-10|MOBILE", "2026-11|MOBILE"]
+    assert out[0]["clicks"] == 5 and out[0]["impressions"] == 400 and out[0]["position"] == 7.0
+    assert round(out[0]["ctr"], 4) == 0.0125

@@ -75,9 +75,23 @@ audita páginas detrás de un login. Google Sheets y la cuenta de servicio solo 
 
 ## Tablero de Search Console
 
-Con Search Console conectado, el panel de cada sitio muestra «Rendimiento en Google»: cuatro tarjetas (clics, impresiones, CTR y
-posición media) con el cambio contra los 28 días anteriores, un gráfico diario del período actual contra el anterior (tocá una
-tarjeta para cambiar la métrica; en posición el eje está invertido porque menos es mejor), las consultas y páginas principales con
-barras de datos y la intención de cada consulta, y el reparto por dispositivo, país y posición.
-Los datos de evolución, dispositivos y países se piden en la misma auditoría (si Google no los entrega, el resto sigue andando).
-Para ver la evolución en un sitio ya auditado hay que volver a auditarlo con esta versión.
+Arriba de cada sitio hay dos vistas: «Auditoría del sitio» y «Búsqueda en Google». La segunda es un tablero oscuro inspirado en las
+plantillas de Looker Studio, armado solo con lo que entrega Search Console. Pestañas:
+
+| Pestaña | Qué muestra |
+|---|---|
+| Resumen | 6 tarjetas (clics, impresiones, CTR, consultas, páginas, posición) con cambio vs. los 28 días anteriores y mini-gráfico; gráfico diario con selector de métrica; consultas con Δ; últimos 16 meses; dispositivos (barras por mes + dona); consultas en Top 3 / 4–10 / 11–20 contra el período anterior |
+| Consultas | Tabla completa con Δ e intención; consultas que mejoraron y empeoraron de posición |
+| Páginas | Tabla con Δ; páginas que mejoraron y empeoraron; gráfico de burbujas de oportunidades (clics vs. impresiones) |
+| Evolución | Clics e impresiones por mes; días de la semana con más clics e impresiones |
+| Países | Los 5 países principales por mes y tabla con Δ |
+| Canibalización | Consultas donde compiten varias páginas tuyas |
+
+Filtros: texto en consulta, texto en página y «Solo marca / Sin marca» (la marca sale de la clasificación de intención). Tocar una
+consulta o una página en una tabla la usa como filtro.
+
+**Límites (a propósito):** Search Console no cruza todas las dimensiones, por eso con un filtro activo las tarjetas suman las filas
+filtradas pero el gráfico diario y los meses no se filtran. No hay filtro por dispositivo o país ni comparación contra el año
+anterior; Google conserva unos 16 meses. Las consultas anónimas no se entregan, así que la suma de consultas puede ser menor que
+el total de clics. Para ver los datos nuevos en un sitio ya auditado hay que volver a auditarlo con esta versión (pide más
+datos a Google; si alguno falla, el resto sigue andando).

@@ -56,6 +56,8 @@ def fetch(svc, prop: str, today: date | None = None) -> dict:
     end = today - timedelta(days=LAG_DAYS)
     start = end - timedelta(days=DAYS - 1)
     s, e = start.isoformat(), end.isoformat()
+    ps, pe = (start - timedelta(days=DAYS)).isoformat(), (start - timedelta(days=1)).isoformat()
+    hist_start = (end - timedelta(days=HISTORY_DAYS - 1)).isoformat()
     return {"property": prop, "start": s, "end": e,
             "pages": _query(svc, prop, "page", s, e, PAGE_ROW_LIMIT),
             "queries": _query(svc, prop, "query", s, e, QUERY_ROW_LIMIT),
@@ -63,7 +65,39 @@ def fetch(svc, prop: str, today: date | None = None) -> dict:
             # Evolución diaria: se pide el período anterior también (56 días) para comparar contra él.
             "dates": _optional(svc, prop, "date", (start - timedelta(days=DAYS)).isoformat(), e, 2 * DAYS),
             "devices": _optional(svc, prop, "device", s, e, 10),
-            "countries": _optional(svc, prop, "country", s, e, 15)}
+            "countries": _optional(svc, prop, "country", s, e, 15),
+            # Tablero (v0.6): historia larga, series mensuales y período anterior para los Δ. Todo opcional.
+            "history": _optional(svc, prop, "date", hist_start, e, HISTORY_DAYS + 5),
+            "device_month": _monthly(svc, prop, ["date", "device"], hist_start, e),
+            "country_month": _monthly(svc, prop, ["date", "country"], hist_start, e),
+            "queries_prev": _optional(svc, prop, "query", ps, pe, QUERY_ROW_LIMIT),
+            "pages_prev": _optional(svc, prop, "page", ps, pe, PAGE_ROW_LIMIT),
+            "countries_prev": _optional(svc, prop, "country", ps, pe, 15)}
+
+
+HISTORY_DAYS = 480                # ~16 meses: lo máximo que conserva Search Console
+
+
+def _monthly(svc, prop: str, dims: list[str], start: str, end: str, limit: int = 25000) -> list[dict]:
+    """Serie mensual por una segunda dimensión (dispositivo, país). Se pide por día y se suma acá."""
+    body = {"startDate": start, "endDate": end, "dimensions": dims, "rowLimit": limit, "dataState": "final"}
+    try:
+        resp = svc.searchanalytics().query(siteUrl=prop, body=body).execute()
+    except Exception:  # noqa: BLE001
+        return []
+    agg: dict[str, list[float]] = {}
+    for r in resp.get("rows", []):
+        k = r.get("keys", [])
+        if len(k) != 2 or len(k[0]) < 7:
+            continue
+        a = agg.setdefault(f"{k[0][:7]}|{k[1]}", [0.0, 0.0, 0.0])
+        c, i = r.get("clicks", 0), r.get("impressions", 0)
+        a[0] += c
+        a[1] += i
+        a[2] += r.get("position", 0.0) * i
+    return [{"key": key, "clicks": int(v[0]), "impressions": int(v[1]),
+             "ctr": (v[0] / v[1]) if v[1] else 0.0, "position": (v[2] / v[1]) if v[1] else 0.0}
+            for key, v in sorted(agg.items())]
 
 
 def expected_ctr(position: float) -> float:
