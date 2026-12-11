@@ -217,7 +217,7 @@ def test_expected_ctr_curve_and_fetch_window():
 
     out = fetch(Svc(), "sc-domain:x.com", today=date(2026, 11, 27))
     assert (out["start"], out["end"]) == ("2026-10-28", "2026-11-24")     # 28 días, sin los últimos 3
-    assert [b["dimensions"] for _, b in Svc.bodies] == [["page"], ["query"], ["query", "page"]]
+    assert [b["dimensions"] for _, b in Svc.bodies] == [["page"], ["query"], ["query", "page"], ["date"], ["device"], ["country"]]
     assert out["pages"][0]["key"] == "k"
 
     class Boom:
@@ -316,7 +316,7 @@ def test_panel_run_writes_performance_and_search_console(monkeypatch, fixture_se
     out = capsys.readouterr()
     s1 = svc.books["S1"]
     assert len(s1["Rendimiento"]) >= 2 and s1["Rendimiento"][1][2] == base     # fila 1 reservada al encabezado
-    assert [r[0] for r in s1["Search Console"][1:]] == ["pagina", "consulta"]
+    assert [r[0] for r in s1["Search Console"][1:]] == ["pagina", "consulta", "fecha", "dispositivo", "pais"]
     estados = {r[ICOLS.index("regla_id")] for r in s1["Issues"][1:]}
     assert {"PERF-001", "PERF-004", "GSC-002"} <= estados
     bcols = next(t["columns"] for t in SCHEMA["panel"]["tabs"] if t["name"] == "Benchmark")
@@ -360,3 +360,31 @@ def test_dashboard_tab_aggregates_by_severity_rule_and_page():
     top = [x for x in rows if x["seccion"] == "peor_pagina"][0]
     assert top["clave"] == BASE + "a" and top["valor"] == 15 and top["extra"] == "2 problemas"
     assert by("velocidad")[BASE]["valor"] == 42 and by("kpi")["puntaje"]["valor"] == 50.0
+
+
+def test_gsc_fetch_adds_trend_devices_countries_and_survives_their_failure():
+    from datetime import date as _d
+    from seo_auditor.gsc import fetch
+
+    class Svc:
+        def __init__(self, fail_extras=False):
+            self.fail, self.bodies = fail_extras, []
+
+        def searchanalytics(self):
+            return self
+
+        def query(self, siteUrl, body):
+            self.bodies.append(body)
+            dims = body["dimensions"]
+            if self.fail and dims[0] in ("date", "device", "country"):
+                raise RuntimeError("boom")
+            keys = {"date": ["2026-11-01"], "device": ["MOBILE"], "country": ["arg"]}.get(dims[0], ["x"] * len(dims))
+            return type("E", (), {"execute": lambda s: {"rows": [{"keys": keys, "clicks": 2, "impressions": 20, "ctr": .1, "position": 5}]}})()
+
+    svc = Svc()
+    out = fetch(svc, "sc-domain:x.com", today=_d(2026, 11, 27))
+    date_body = next(b for b in svc.bodies if b["dimensions"] == ["date"])
+    assert (date_body["startDate"], date_body["endDate"]) == ("2026-09-30", "2026-11-24")   # 56 días: período anterior + actual
+    assert out["dates"][0]["key"] == "2026-11-01" and out["devices"][0]["key"] == "MOBILE" and out["countries"][0]["key"] == "arg"
+    bad = fetch(Svc(fail_extras=True), "sc-domain:x.com", today=_d(2026, 11, 27))
+    assert bad["dates"] == bad["devices"] == bad["countries"] == [] and bad["queries"]

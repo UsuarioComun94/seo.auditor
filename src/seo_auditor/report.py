@@ -223,7 +223,8 @@ def gsc_rows(result: CrawlResult, columns: list[str]) -> list[list]:
     crawled = {canon_key(u) for u in result.pages}
     period = f"{result.gsc.get('start', '')} a {result.gsc.get('end', '')}"
     rows = []
-    for kind, key in (("pagina", "pages"), ("consulta", "queries")):
+    for kind, key in (("pagina", "pages"), ("consulta", "queries"), ("fecha", "dates"), ("dispositivo", "devices"),
+                      ("pais", "countries")):
         for r in result.gsc.get(key, []):
             rows.append(_row(columns, {
                 "tipo": kind, "clave": r["key"], "clics": r["clicks"], "impresiones": r["impressions"],

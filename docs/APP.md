@@ -71,3 +71,13 @@ Cada una muestra su estado (Sin conectar / Guardada, sin probar / Funciona / Fal
 que consulta al servicio de verdad (con Search Console lista las propiedades a las que tenés acceso; con Bing, los sitios verificados). Las claves quedan solo en tu carpeta
 `SEO Auditor`, con permiso solo para tu usuario, y la interfaz nunca las vuelve a mostrar. La app no inicia sesión en sitios ajenos ni
 audita páginas detrás de un login. Google Sheets y la cuenta de servicio solo existen en el modo GitHub Actions (Secrets del repositorio).
+
+
+## Tablero de Search Console
+
+Con Search Console conectado, el panel de cada sitio muestra «Rendimiento en Google»: cuatro tarjetas (clics, impresiones, CTR y
+posición media) con el cambio contra los 28 días anteriores, un gráfico diario del período actual contra el anterior (tocá una
+tarjeta para cambiar la métrica; en posición el eje está invertido porque menos es mejor), las consultas y páginas principales con
+barras de datos y la intención de cada consulta, y el reparto por dispositivo, país y posición.
+Los datos de evolución, dispositivos y países se piden en la misma auditoría (si Google no los entrega, el resto sigue andando).
+Para ver la evolución en un sitio ya auditado hay que volver a auditarlo con esta versión.

@@ -43,6 +43,14 @@ def _pairs(svc, prop: str, start: str, end: str, limit: int = PAIR_ROW_LIMIT) ->
             for r in resp.get("rows", []) if len(r.get("keys", [])) == 2]
 
 
+def _optional(svc, prop: str, dimension: str, start: str, end: str, limit: int) -> list[dict]:
+    """Datos de contexto (evolución, dispositivos, países): si fallan se sigue sin ellos, no son críticos."""
+    try:
+        return _query(svc, prop, dimension, start, end, limit)
+    except GscError:
+        return []
+
+
 def fetch(svc, prop: str, today: date | None = None) -> dict:
     today = today or date.today()
     end = today - timedelta(days=LAG_DAYS)
@@ -51,7 +59,11 @@ def fetch(svc, prop: str, today: date | None = None) -> dict:
     return {"property": prop, "start": s, "end": e,
             "pages": _query(svc, prop, "page", s, e, PAGE_ROW_LIMIT),
             "queries": _query(svc, prop, "query", s, e, QUERY_ROW_LIMIT),
-            "pairs": _pairs(svc, prop, s, e)}
+            "pairs": _pairs(svc, prop, s, e),
+            # Evolución diaria: se pide el período anterior también (56 días) para comparar contra él.
+            "dates": _optional(svc, prop, "date", (start - timedelta(days=DAYS)).isoformat(), e, 2 * DAYS),
+            "devices": _optional(svc, prop, "device", s, e, 10),
+            "countries": _optional(svc, prop, "country", s, e, 15)}
 
 
 def expected_ctr(position: float) -> float:
