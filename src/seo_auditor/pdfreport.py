@@ -204,12 +204,13 @@ def build_pdf(book: dict, out_path: str | Path, site: str = "", panel: dict | No
     # Bing va después de Google en la planilla: se reservan lugares para que también aparezca en el PDF
     kw_opp = [r for r in _opp if r.get("tipo") == "consulta"][:8] + [r for r in _opp if r.get("tipo") == "consulta_bing"][:4]
     if kw_sum or kw_opp:
-        story.append(_p("Palabras clave e intención", h2))
-        story.append(_p("La intención se clasifica por palabras (heurística). Las consultas vienen de Search Console y, si está conectado, de Bing.", sub))
+        head = [_p("Palabras clave e intención", h2),
+                _p("La intención se clasifica por palabras (heurística). Las consultas vienen de Search Console y, si está conectado, de Bing.", sub)]
         if kw_sum:
-            story.append(_table(["Intención", "Impresiones", "Clics", "Detalle"],
-                                [[r.get("consulta"), r.get("impresiones"), r.get("clics"), r.get("hallazgo")] for r in kw_sum],
-                                [90, 65, 45, A4[0] - 40 * mm - 200], styles, align_right=(1, 2)))
+            head.append(_table(["Intención", "Impresiones", "Clics", "Detalle"],
+                               [[r.get("consulta"), r.get("impresiones"), r.get("clics"), r.get("hallazgo")] for r in kw_sum],
+                               [90, 65, 45, A4[0] - 40 * mm - 200], styles, align_right=(1, 2)))
+        story.append(KeepTogether(head))       # el título no queda solo al pie de una página
         if kw_opp:
             story += [_p("Dónde actuar primero", sub),
                       _table(["Consulta", "Fuente", "Impr.", "Pos.", "Hallazgo"],
