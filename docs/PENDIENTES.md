@@ -11,5 +11,6 @@ Se pueden hacer en cualquier orden y en cualquier momento: nada del resto depend
 | 4 | Más sitios para calibrar el puntaje | 5 min | Decidir 5 a 10 sitios propios o de clientes autorizados | Las direcciones y si son propios o de clientes |
 | 5 | Titular de la licencia | 1 min | Decidir qué nombre va como titular | El nombre |
 | 6 | Firma del instalador | Costo | Es un certificado de pago; sin él Windows avisa «editor desconocido». Se puede dejar así mientras sea uso propio | Si querés avanzar, el presupuesto que tolerás |
+| 7 | Sitio que no resuelve en el Panel | 2 min | La corrida programada del 7 de diciembre quedó en rojo porque el sitio 3 del Panel no resuelve por DNS (es el que pediste olvidar por ahora). Marcalo como inactivo en la planilla Panel, o decime y lo hago yo con tu aprobación | Si lo marco yo o lo hacés vos |
 
 Ante cualquier fallo, copiá el mensaje tal como aparece: con eso se corrige sin adivinar.
