@@ -24,6 +24,11 @@ BRAND = ["acme"]
     ("how to start a blog", "informacional"), ("guía de keywords", "informacional"),
     ("ferretería cerca de mi", "local"), ("restaurante abierto ahora", "local"),
     ("agencia de marketing córdoba", "transaccional"), ("zapatillas", "sin clasificar"), ("", "sin clasificar"),
+    # español rioplatense / comercio local
+    ("cotillón mayorista córdoba", "transaccional"), ("envío gratis zapatillas", "transaccional"),
+    ("farmacia de turno", "local"), ("dónde queda el correo", "local"),
+    ("plantilla de calendario de contenidos", "informacional"),
+    ("portabilidad claro", "sin clasificar"),     # ambigua a propósito: sin señal clara no se inventa una intención
 ])
 def test_classify_intents(text, intent):
     assert kw.classify(text)[0] == intent

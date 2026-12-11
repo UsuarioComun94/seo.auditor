@@ -1,0 +1,15 @@
+# Pendientes que necesitan a una persona
+
+Todo lo demás está hecho y probado. Estos puntos no se pueden cerrar sin tu computadora, tus cuentas o una decisión tuya.
+Se pueden hacer en cualquier orden y en cualquier momento: nada del resto depende de ellos.
+
+| # | Qué | Tiempo | Qué hacer | Qué me pasás |
+|---|---|---|---|---|
+| 1 | Probar la app en Windows | 10 min | Instalar la última versión, Ajustes → Probar navegador, auditar vicsolutions.us | Captura o mensaje exacto si algo falla |
+| 2 | Search Console real | 10 min | Conexiones → Search Console → Conectar → Probar; escribir la propiedad en el sitio y auditar | Qué dice «Probar» y si aparece la tarjeta de palabras clave |
+| 3 | Bing Webmaster | 10 min | Verificar el sitio en Bing, generar la clave de API, pegarla en Conexiones → Probar | Qué dice «Probar» |
+| 4 | Más sitios para calibrar el puntaje | 5 min | Decidir 5 a 10 sitios propios o de clientes autorizados | Las direcciones y si son propios o de clientes |
+| 5 | Titular de la licencia | 1 min | Decidir qué nombre va como titular | El nombre |
+| 6 | Firma del instalador | Costo | Es un certificado de pago; sin él Windows avisa «editor desconocido». Se puede dejar así mientras sea uso propio | Si querés avanzar, el presupuesto que tolerás |
+
+Ante cualquier fallo, copiá el mensaje tal como aparece: con eso se corrige sin adivinar.

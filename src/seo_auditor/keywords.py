@@ -33,12 +33,14 @@ MAX_PAGE_ROWS = 150
 
 NAVIGATIONAL = ["login", "iniciar sesion", "ingresar", "sitio oficial", "pagina oficial", "web oficial", "mi cuenta"]
 LOCAL = ["cerca de mi", "cerca mio", "cerca de aqui", "near me", "abierto ahora", "horario", "horarios",
-         "direccion", "telefono", "como llegar", "mapa de", "open now", "opening hours"]
+         "direccion", "telefono", "como llegar", "mapa de", "open now", "opening hours", "de turno", "donde queda",
+         "donde esta el", "24 horas", "sucursal", "sucursales"]
 TRANSACTIONAL_STRONG = [
     "comprar", "compra", "compro", "precio", "precios", "cotizacion", "cotizar", "presupuesto", "contratar",
     "contratacion", "oferta", "ofertas", "descuento", "descuentos", "promocion", "promociones", "barato", "barata",
     "baratos", "tarifa", "tarifas", "cuanto cuesta", "cuanto sale", "costo", "costos", "alquilar", "alquiler",
-    "reservar", "pedir", "buy", "price", "prices", "pricing", "cost", "quote", "hire", "order", "cheap", "discount",
+    "reservar", "pedir", "mayorista", "mayoristas", "envio gratis", "envios a", "a domicilio", "cuotas",
+    "delivery", "buy", "price", "prices", "pricing", "cost", "quote", "hire", "order", "cheap", "discount",
 ]
 COMMERCIAL = ["mejor", "mejores", "top", "vs", "versus", "comparacion", "comparativa", "comparar", "alternativa",
               "alternativas", "opinion", "opiniones", "resena", "resenas", "review", "reviews", "recomendado",
@@ -48,7 +50,7 @@ TRANSACTIONAL_WEAK = ["servicio de", "servicios de", "agencia", "agencias", "emp
                       "company", "shop", "store"]
 INFORMATIONAL = ["que es", "que son", "como", "por que", "porque", "para que", "cuando", "cual es", "cuales son",
                  "donde", "guia", "tutorial", "ejemplo", "ejemplos", "significado", "definicion", "ideas", "tips",
-                 "consejos", "pasos", "diferencia", "diferencias", "tipos de", "ventajas", "beneficios", "what is",
+                 "consejos", "pasos", "diferencia", "diferencias", "plantilla", "plantillas", "template", "templates", "tipos de", "ventajas", "beneficios", "what is",
                  "how to", "how", "why", "guide", "meaning", "examples", "difference"]
 
 PAGE_PATH_HINTS = {"informacional": ("blog", "guia", "guias", "tutorial", "noticias", "articulos", "recursos", "faq",

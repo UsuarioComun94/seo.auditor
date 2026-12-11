@@ -27,6 +27,7 @@ Cada consulta se pasa a minúsculas y sin acentos, y se busca la primera señal 
 Las coincidencias son por palabra entera («top» no se activa dentro de «topografía»). Cada fila muestra la **señal** que
 la disparó. Es una heurística transparente, no una verdad: sirve para ordenar y detectar desajustes. Se equivoca con
 consultas ambiguas (por ejemplo «cómo comprar» queda como transaccional) y no entiende marcas ni productos que no conoce.
+Medición: con 53 búsquedas que etiqueté yo (por eso no es una prueba independiente) acierta 52; la que falla es ambigua a propósito. Con tus búsquedas reales puede variar.
 Las páginas se clasifican igual por su title y su ruta (`/blog/` cuenta como informacional).
 
 ## Bing Webmaster Tools (opcional)
