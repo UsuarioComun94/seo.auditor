@@ -6,4 +6,4 @@ google-auth>=2.23
 pytest>=8.0
 playwright>=1.40
 reportlab>=4.0
-pypdf>=4.0
+pypdf>=7.3.1
