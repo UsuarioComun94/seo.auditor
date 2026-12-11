@@ -377,16 +377,18 @@ def make_handler(ws: LocalWorkspace, runner: Runner, token: str, port: int, jobs
                     return self._json(400, {"error": "La clave de PageSpeed no parece válida."})
                 path = ws.root / "pagespeed.key"
                 if key:
-                    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+                    tmp = path.with_suffix(".key.tmp")
+                    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
                     with os.fdopen(fd, "w", encoding="utf-8") as fh:
                         fh.write(key)
+                    os.replace(tmp, path)             # escritura atómica; el archivo nuevo nace con permisos 0600
                 else:
                     path.unlink(missing_ok=True)
                     os.environ.pop("PSI_API_KEY", None)
             if "psi_key" in d:
                 _forget_test(ws, "psi")
             if "bing_key" in d:
-                key = str(d["bing_key"]).strip()
+                key = str(d["bing_key"] or "").strip()
                 if len(key) > 200 or any(c.isspace() for c in key):
                     return self._json(400, {"error": "La clave de Bing no parece válida."})
                 path = ws.root / "bing.key"

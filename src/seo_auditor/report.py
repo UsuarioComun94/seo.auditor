@@ -144,7 +144,7 @@ def build_tabs(result: CrawlResult, issues: list[Issue], run_id: str, csv_link: 
     # Si Search Console no respondió, la pestaña NO se toca (se conservan los datos de la última corrida buena).
     if "Search Console" in cols and result.gsc_status == "ok":
         tabs["Search Console"] = gsc_rows(result, cols["Search Console"])
-    if "Palabras clave" in cols and (result.gsc_status != "no_disponible" or result.bing):
+    if "Palabras clave" in cols and result.gsc_status != "no_disponible":
         from . import keywords
         tabs["Palabras clave"] = keywords.tab_rows(result, cols["Palabras clave"])
     return tabs

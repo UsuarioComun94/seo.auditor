@@ -200,7 +200,9 @@ def build_pdf(book: dict, out_path: str | Path, site: str = "", panel: dict | No
 
     kw = _rows(book, "Palabras clave")
     kw_sum = [r for r in kw if r.get("tipo") == "resumen"]
-    kw_opp = [r for r in kw if r.get("tipo") in ("consulta", "consulta_bing") and r.get("hallazgo") not in ("", "marca", None)]
+    _opp = [r for r in kw if r.get("tipo") in ("consulta", "consulta_bing") and r.get("hallazgo") not in ("", "marca", None)]
+    # Bing va después de Google en la planilla: se reservan lugares para que también aparezca en el PDF
+    kw_opp = [r for r in _opp if r.get("tipo") == "consulta"][:8] + [r for r in _opp if r.get("tipo") == "consulta_bing"][:4]
     if kw_sum or kw_opp:
         story.append(_p("Palabras clave e intención", h2))
         story.append(_p("La intención se clasifica por palabras (heurística). Las consultas vienen de Search Console y, si está conectado, de Bing.", sub))
@@ -214,7 +216,10 @@ def build_pdf(book: dict, out_path: str | Path, site: str = "", panel: dict | No
                              [[r.get("consulta"), "Bing" if r.get("tipo") == "consulta_bing" else "Google", r.get("impresiones"),
                                r.get("posicion"), r.get("hallazgo")] for r in kw_opp[:12]],
                              [A4[0] - 40 * mm - 200, 45, 40, 40, 75], styles, align_right=(2, 3))]
-            tips = {r.get("hallazgo"): r.get("que_hacer") for r in kw_opp if r.get("que_hacer")}
+            tips: dict = {}
+            for r in kw_opp:
+                if r.get("que_hacer"):
+                    tips.setdefault(r.get("hallazgo"), r.get("que_hacer"))
             for kind, tip in list(tips.items())[:5]:
                 story.append(_p(f"{kind}: {tip}", body))
         story.append(_p("No incluye volumen de búsqueda de palabras nuevas, dificultad ni competencia: eso exige herramientas pagas.", sub))

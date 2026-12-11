@@ -168,6 +168,7 @@ def test_connections_test_bing(app, monkeypatch):
     j = _wait_job(srv, token, "prueba bing")
     assert j["ajustes"]["conexiones"]["bing"]["ok"] is False and "clave" in j["ajustes"]["conexiones"]["bing"]["msg"]
     assert call(srv, token, "/api/settings", {"bing_key": "con espacio"})[0] == 400
+    assert call(srv, token, "/api/settings", {"bing_key": None})[0] == 200 and not (ws.root / "bing.key").exists()
     monkeypatch.setattr(bing.BingClient, "sites", lambda self: [{"url": "https://a.com/", "verificado": True}] if self.key == "KEYBING" else [])
     assert call(srv, token, "/api/settings", {"bing_key": "KEYBING"})[0] == 200
     assert (ws.root / "bing.key").read_text() == "KEYBING"

@@ -113,3 +113,14 @@ def test_keywords_classify_bing_queries():
     assert rows[1]["hallazgo"] == "marca"
     tab = keywords.tab_rows(r, ["tipo", "consulta", "intencion", "hallazgo", "periodo"])
     assert ["consulta_bing", "comprar zapatillas", "transaccional", "oportunidad", "2026-11-05 a 2026-12-03"] in tab
+
+
+def test_fetch_skips_malformed_rows_instead_of_failing(server, monkeypatch):
+    base, _ = server
+    bad = [{"Query": "mala fecha", "Date": "/Date(99999999999999999999)/", "Impressions": 5},
+           {"Query": "mal número", "Date": ms(date(2026, 11, 25)), "Impressions": "x"},
+           "no soy un dict", None,
+           {"Query": "buena", "Date": ms(date(2026, 11, 25)), "Impressions": "10", "Clicks": "1", "AvgImpressionPosition": "4.5"}]
+    monkeypatch.setattr(BingClient, "query_stats", lambda self, site: bad)
+    out = bing.fetch(BingClient("buena", base_url=base), "https://ejemplo.com", today=TODAY)
+    assert [q["key"] for q in out["queries"]] == ["buena"] and out["queries"][0]["position"] == 4.5

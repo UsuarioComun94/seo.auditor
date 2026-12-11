@@ -84,9 +84,12 @@ def classify(text: str, brand: list[str] | None = None) -> tuple[str, str]:
     t = fold(text)
     if not t:
         return "sin clasificar", ""
-    squashed = t.replace(" ", "")
+    words = t.split()
+    # La marca cuenta si es una palabra entera o varias palabras seguidas que la forman («vic solutions»), no una subcadena
+    # («casas de campo» no es la marca «casa»).
+    joined = {"".join(words[i:i + n]) for n in (1, 2, 3) for i in range(len(words) - n + 1)}
     for b in brand or []:
-        if b and b in squashed:
+        if b and b in joined:
             return "navegacional", f"marca: {b}"
     for terms, intent in ((NAVIGATIONAL, "navegacional"), (LOCAL, "local"), (TRANSACTIONAL_STRONG, "transaccional"),
                           (COMMERCIAL, "comercial"), (TRANSACTIONAL_WEAK, "transaccional"),
@@ -97,13 +100,21 @@ def classify(text: str, brand: list[str] | None = None) -> tuple[str, str]:
     return "sin clasificar", ""
 
 
+_GENERIC_SUFFIXES = {"com", "net", "org", "dev", "app", "io", "info", "biz", "site", "online", "store", "shop", "xyz",
+                     "tech", "edu", "gov", "gob", "mil"}
+
+
 def brand_tokens(result: CrawlResult) -> list[str]:
     """Marca = etiqueta del dominio (sin www ni TLD) y el nombre del cliente sin espacios, mínimo 4 letras."""
     host = (urlsplit(result.domain if "//" in result.domain else "//" + result.domain).hostname or "").lower()
     labels = [x for x in host.split(".") if x and x != "www"]
+    # Se descartan el TLD y los sufijos genéricos finales (com.ar, co.uk) y se toma la etiqueta que queda más a la derecha:
+    # en blog.casa.com.ar la marca es «casa», no «blog».
+    while len(labels) > 1 and (len(labels[-1]) == 2 or labels[-1] in _GENERIC_SUFFIXES):
+        labels.pop()
     out = []
     if labels:
-        out.append(fold(labels[0]).replace(" ", ""))
+        out.append(fold(labels[-1]).replace(" ", ""))
     out.append(fold(result.name).replace(" ", ""))
     return [b for b in dict.fromkeys(out) if len(b) >= 4]
 
@@ -129,8 +140,10 @@ def _crawled(result: CrawlResult) -> dict[str, PageRecord]:
 def _page_key(url: str) -> str:
     """Clave de página para esta comparación: /a y /a/ son la misma página (eso es otro problema, el de URLs duplicadas)."""
     from .urls import canon_key
-    key = canon_key(url)
-    return key.rstrip("/") if urlsplit(key).path != "/" else key
+    parts = urlsplit(canon_key(url))
+    host = parts.netloc[4:] if parts.netloc.startswith("www.") else parts.netloc     # http/https y www son el mismo sitio
+    path = parts.path.rstrip("/") or "/"
+    return f"{host}{path}" + (f"?{parts.query}" if parts.query else "")
 
 
 def _pairs_by_query(result: CrawlResult) -> dict[str, list[dict]]:
@@ -152,6 +165,7 @@ def _pairs_by_query(result: CrawlResult) -> dict[str, list[dict]]:
 def _finding(intent: str, imp: int, pos: float, ctr: float) -> tuple[str, str]:
     """Hallazgo de una consulta según su intención, impresiones, posición y CTR."""
     from .gsc import expected_ctr
+    imp, pos, ctr = int(imp or 0), float(pos or 0), float(ctr or 0)
     if intent == "navegacional":
         return "marca", "Búsquedas de tu marca: deberías estar primero. Si no, revisá el title de la portada."
     if imp >= LOW_CTR_MIN_IMPRESSIONS and 0 < pos <= 10 and ctr < expected_ctr(pos) / 2:

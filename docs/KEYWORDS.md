@@ -16,7 +16,7 @@ Cada consulta se pasa a minúsculas y sin acentos, y se busca la primera señal 
 
 | Orden | Intención | Señales (ejemplos) |
 |---|---|---|
-| 1 | Navegacional | La marca (etiqueta del dominio y nombre del cliente), `login`, `sitio oficial` |
+| 1 | Navegacional | La marca como palabra entera (etiqueta principal del dominio y nombre del cliente), `login`, `sitio oficial` |
 | 2 | Local | `cerca de mi`, `near me`, `horarios`, `dirección`, `abierto ahora` |
 | 3 | Transaccional | `comprar`, `precio`, `cotizar`, `presupuesto`, `contratar`, `cuánto cuesta`, `buy`, `price` |
 | 4 | Comercial (investiga antes de comprar) | `mejor`, `vs`, `comparativa`, `opiniones`, `alternativas`, `review` |

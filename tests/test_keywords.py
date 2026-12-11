@@ -153,3 +153,27 @@ def test_mismatch_is_visible_in_the_opportunity_table_and_wins_over_generic_oppo
     q = kw.analyze(r)["consultas"][0]
     assert q["hallazgo"] == "intención desalineada" and q["pagina"] == BASE + "blog/guia-seo"
     assert "llamado a la acción" in q["que_hacer"]
+
+
+def test_brand_is_matched_by_whole_words_not_substrings():
+    assert kw.classify("casas de campo", ["casa"])[0] != "navegacional"
+    assert kw.classify("casa", ["casa"])[0] == "navegacional"
+    assert kw.classify("vic solutions opiniones", ["vicsolutions"])[0] == "navegacional"   # separada por espacios
+    assert kw.classify("vicsolutions login", ["vicsolutions"])[0] == "navegacional"
+
+
+@pytest.mark.parametrize("domain,expected", [
+    ("https://blog.casa.com.ar", ["casa"]), ("https://www.vicsolutions.us", ["vicsolutions"]),
+    ("https://ejemplo.com", ["ejemplo"]), ("https://tienda.dev", ["tienda"]),
+])
+def test_brand_token_is_the_registrable_label(domain, expected):
+    r = CrawlResult(domain=domain, name="", mode="own")
+    assert kw.brand_tokens(r) == expected
+
+
+def test_page_key_ignores_scheme_and_www():
+    assert kw._page_key("http://www.a.com/x/") == kw._page_key("https://a.com/x")
+
+
+def test_finding_tolerates_missing_numbers():
+    assert kw._finding("transaccional", None, None, None) == ("", "")

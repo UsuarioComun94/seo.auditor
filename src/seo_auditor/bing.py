@@ -30,7 +30,10 @@ def _parse_date(raw) -> date | None:
     m = _DATE_RE.search(str(raw or ""))
     if not m:
         return None
-    return datetime.fromtimestamp(int(m.group(1)) / 1000, tz=timezone.utc).date()
+    try:
+        return datetime.fromtimestamp(int(m.group(1)) / 1000, tz=timezone.utc).date()
+    except (OverflowError, OSError, ValueError):
+        return None
 
 
 class BingClient:
@@ -97,15 +100,20 @@ def fetch(client: BingClient, domain: str, today: date | None = None) -> dict:
     start = today - timedelta(days=DAYS)
     agg: dict[str, dict] = {}
     for r in client.query_stats(site):
-        d = _parse_date(r.get("Date"))
-        q = str(r.get("Query") or "").strip()
-        if not q or d is None or d < start or d > today:
+        try:                                   # una fila rara no debe tirar abajo todos los datos de Bing
+            d = _parse_date(r.get("Date"))
+            q = str(r.get("Query") or "").strip()
+            if not q or d is None or d < start or d > today:
+                continue
+            imp = int(float(r.get("Impressions") or 0))
+            clicks = int(float(r.get("Clicks") or 0))
+            pos = float(r.get("AvgImpressionPosition") or 0)
+        except (AttributeError, TypeError, ValueError):
             continue
-        imp = int(r.get("Impressions") or 0)
         slot = agg.setdefault(q, {"clicks": 0, "impressions": 0, "pos_weight": 0.0})
-        slot["clicks"] += int(r.get("Clicks") or 0)
+        slot["clicks"] += clicks
         slot["impressions"] += imp
-        slot["pos_weight"] += float(r.get("AvgImpressionPosition") or 0) * imp
+        slot["pos_weight"] += pos * imp
     rows = []
     for q, s in agg.items():
         imp = s["impressions"]
