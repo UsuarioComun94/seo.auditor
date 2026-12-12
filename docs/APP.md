@@ -87,11 +87,16 @@ plantillas de Looker Studio, armado solo con lo que entrega Search Console. Pest
 | Países | Los 5 países principales por mes y tabla con Δ |
 | Canibalización | Consultas donde compiten varias páginas tuyas |
 
+Período y comparación: se puede elegir los últimos 7, 28 o 90 días, o fechas a elección, y comparar contra el período anterior, el
+mismo período del año anterior o nada. Los totales, el gráfico diario y los días de la semana siguen cualquier rango; las tablas de
+consultas, páginas y países solo existen para las ventanas de 7, 28 y 90 días (Google las entrega ya cerradas por período), y con
+fechas a elección siguen mostrando los últimos 28 días, con un aviso. El año anterior necesita más de un año de historia
+(Google guarda unos 16 meses).
+
 Filtros: texto en consulta, texto en página y «Solo marca / Sin marca» (la marca sale de la clasificación de intención). Tocar una
 consulta o una página en una tabla la usa como filtro.
 
 **Límites (a propósito):** Search Console no cruza todas las dimensiones, por eso con un filtro activo las tarjetas suman las filas
-filtradas pero el gráfico diario y los meses no se filtran. No hay filtro por dispositivo o país ni comparación contra el año
-anterior; Google conserva unos 16 meses. Las consultas anónimas no se entregan, así que la suma de consultas puede ser menor que
+filtradas pero el gráfico diario y los meses no se filtran. No hay filtro por dispositivo o país; Google conserva unos 16 meses. Las consultas anónimas no se entregan, así que la suma de consultas puede ser menor que
 el total de clics. Para ver los datos nuevos en un sitio ya auditado hay que volver a auditarlo con esta versión (pide más
 datos a Google; si alguno falla, el resto sigue andando).

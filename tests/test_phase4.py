@@ -219,11 +219,15 @@ def test_expected_ctr_curve_and_fetch_window():
     assert (out["start"], out["end"]) == ("2026-10-28", "2026-11-24")     # 28 días, sin los últimos 3
     assert [b["dimensions"] for _, b in Svc.bodies] == [["page"], ["query"], ["query", "page"], ["date"], ["device"], ["country"],
                                                          ["date"], ["date", "device"], ["date", "country"],
-                                                         ["query"], ["page"], ["country"]]
+                                                         ["query"], ["page"], ["country"]] + [["query"], ["page"], ["country"]] * 7
     hist = Svc.bodies[6][1]
     assert hist["startDate"] == "2025-08-02" and hist["endDate"] == "2026-11-24"     # ~16 meses
     prev = Svc.bodies[9][1]
     assert (prev["startDate"], prev["endDate"]) == ("2026-09-30", "2026-10-27")      # los 28 días anteriores
+    rg = {(r["w"], r["kind"]): r for r in out["ranges"]}
+    assert set(rg) == {(7, "cur"), (7, "prev"), (7, "yoy"), (28, "yoy"), (90, "cur"), (90, "prev"), (90, "yoy")}
+    assert (rg[(90, "cur")]["start"], rg[(90, "cur")]["end"]) == ("2026-08-27", "2026-11-24")
+    assert (rg[(28, "yoy")]["start"], rg[(28, "yoy")]["end"]) == ("2025-10-29", "2025-11-25")   # 364 días antes: mismo día de la semana
     assert out["pages"][0]["key"] == "k" and out["device_month"] == []               # filas de 1 clave no son mensuales
 
     class Boom:
@@ -322,8 +326,9 @@ def test_panel_run_writes_performance_and_search_console(monkeypatch, fixture_se
     out = capsys.readouterr()
     s1 = svc.books["S1"]
     assert len(s1["Rendimiento"]) >= 2 and s1["Rendimiento"][1][2] == base     # fila 1 reservada al encabezado
-    assert [r[0] for r in s1["Search Console"][1:]] == ["pagina", "consulta", "fecha", "dispositivo", "pais", "historia",
-                                                        "consulta_prev", "pagina_prev", "pais_prev"]
+    assert [r[0] for r in s1["Search Console"][1:]] [:9] == ["pagina", "consulta", "fecha", "dispositivo", "pais", "historia",
+                                                              "consulta_prev", "pagina_prev", "pais_prev"]
+    assert {r[0] for r in s1["Search Console"][1:]} >= {"consulta_r", "pagina_r", "pais_r"}
     estados = {r[ICOLS.index("regla_id")] for r in s1["Issues"][1:]}
     assert {"PERF-001", "PERF-004", "GSC-002"} <= estados
     bcols = next(t["columns"] for t in SCHEMA["panel"]["tabs"] if t["name"] == "Benchmark")

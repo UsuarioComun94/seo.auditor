@@ -25,6 +25,10 @@
 .segb[aria-selected="true"]{background:var(--accent);color:var(--on-accent)}
 body.sdmode{background:#242528;color:#eceef1}
 body.sdmode .wrap{max-width:1400px}
+body.sdmode .btn:not(.primary),body.sdmode .pill,body.sdmode .seg{background:#2b2c30;color:#eceef1;border-color:#3a3b40}
+body.sdmode .pill[aria-pressed="true"]{background:#12b5a5;color:#06201d;border-color:#12b5a5}
+body.sdmode .segb{color:#a3a6ae}body.sdmode .segb[aria-selected="true"]{background:#12b5a5;color:#06201d}
+body.sdmode .sub{color:#a3a6ae}
 body.sdmode header.top h1,body.sdmode .status{color:#eceef1}
 .sd{--bg:#242528;--surface:#2b2c30;--surface2:#3a3b40;--line:#3a3b40;--text:#f1f2f4;--muted:#a3a6ae;
  --a:#12b5a5;--b:#f26b6b;--c:#f5a05b;--d:#5b8def;--e:#a78bfa;--accent:var(--a);--on-accent:#06201d;--accent-soft:#17403c;--good:#4cd08b;--bad:#ff5d5d;--shadow:none;
@@ -55,6 +59,8 @@ body.sdmode header.top h1,body.sdmode .status{color:#eceef1}
 .sdk .row.sp{margin-top:4px}
 .dl{white-space:nowrap;font-size:13px;color:var(--muted)}.dl.up{color:var(--good)}.dl.down{color:var(--bad)}
 .spark{width:110px;height:28px}
+.sdwarn .note{margin:0 8px 8px;font-size:12.5px}
+.sddates{margin-top:12px}
 .sdsec{background:var(--surface);border-radius:22px;padding:18px 20px;margin-top:20px}
 .sdsec h3{font-size:16px;font-weight:400;margin:0 0 12px;color:#f1f2f4}
 .sdgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:20px}
@@ -833,13 +839,40 @@ function searchDash(wb){
   const R=wb&&(wb["Search Console"]||wb.Search_Console);
   if(!R||!R.rows.length){root.append(card("",el("h2",{text:"Búsqueda en Google (Search Console)"}),el("div",{class:"empty",text:"Todavía sin datos: conectá tu cuenta de Google en Conexiones, escribí la propiedad de Search Console y auditá el sitio."})));return root;}
   const by=t=>R.rows.filter(r=>r.tipo===t);
-  const Q=by("consulta"),P=by("pagina"),Qp=by("consulta_prev"),Pp=by("pagina_prev"),C=by("pais"),Cp=by("pais_prev"),D=by("dispositivo"),DM=by("dispositivo_mes"),CM=by("pais_mes");
+  const Q0=by("consulta"),P0=by("pagina"),Qp0=by("consulta_prev"),Pp0=by("pagina_prev"),C0=by("pais"),Cp0=by("pais_prev"),D=by("dispositivo"),DM=by("dispositivo_mes"),CM=by("pais_mes");
   const hist=by("historia"),daily=(hist.length?hist:by("fecha")).slice().sort((a,b)=>a.clave<b.clave?-1:1);
   const per=(R.rows[0].periodo||"").split(" a "),start=per[0]||"",end=per[1]||"9999";
-  const cur=daily.filter(r=>r.clave>=start&&r.clave<=end),prv=daily.filter(r=>r.clave<start&&r.clave>=sdAdd(start,-28));
+  const RG=(t,w,k)=>R.rows.filter(r=>r.tipo===t&&String(r.periodo).startsWith(w+"|"+k+"|"));
+  const firstD=daily.length?daily[0].clave:"",lastD=daily.length?daily[daily.length-1].clave:end;
+  const nDays=daily.length;
+  let Q,P,Qp,Pp,C,Cp,cur=[],prv=[],win={from:start,to:end,w:28,custom:false,note:""};
+  // Ventana y comparación elegidas: los totales y gráficos diarios salen de la historia; las tablas, de las ventanas que se pidieron a Google.
+  function windows(){
+    const e=end>lastD?lastD:end;let w=st.range==="custom"?0:(+st.range||28),from,to=e;
+    if(st.range==="custom"){
+      if(!st.to)st.to=e;if(!st.from)st.from=sdAdd(st.to,-27);
+      if(st.from>st.to)[st.from,st.to]=[st.to,st.from];
+      from=st.from;to=st.to>lastD?lastD:st.to;w=Math.max(1,Math.round((new Date(to)-new Date(from))/864e5)+1);
+    }else{w=+st.range||28;from=sdAdd(to,-(w-1));}
+    const shift=st.cmp==="yoy"?364:w,cf=sdAdd(from,-shift),ct=sdAdd(to,-shift);
+    cur=daily.filter(r=>r.clave>=from&&r.clave<=to);
+    prv=st.cmp==="none"?[]:daily.filter(r=>r.clave>=cf&&r.clave<=ct);
+    const custom=st.range==="custom";
+    win={from,to,w,custom,cf,ct};
+    const pick=(base,legacyCur,legacyPrev,yoy)=>{
+      if(custom||![7,28,90].includes(w))return [legacyCur,st.cmp==="none"?[]:legacyPrev];
+      const c=w===28?legacyCur:RG(base,w,"cur");
+      const k=st.cmp==="none"?null:st.cmp==="yoy"?"yoy":"prev";
+      const p=k==null?[]:(w===28&&k==="prev"?legacyPrev:RG(base,w,k));
+      return [c.length?c:legacyCur,p];
+    };
+    [Q,Qp]=pick("consulta_r",Q0,Qp0);[P,Pp]=pick("pagina_r",P0,Pp0);[C,Cp]=pick("pais_r",C0,Cp0);
+    win.tables=!(custom||![7,28,90].includes(w))&&(w===28||RG("consulta_r",w,"cur").length>0);
+  }
+  const cmpLabel=()=>st.cmp==="yoy"?"año ant.":"ant.";
   const intent={},brand=new Set();
   ((wb["Palabras clave"]||wb.Palabras_clave||{rows:[]}).rows||[]).filter(r=>r.tipo==="consulta").forEach(r=>{intent[r.consulta]=r;if(r.intencion==="navegacional")brand.add(r.consulta);});
-  const st=S.sd=S.sd||{tab:"resumen",q:"",l:"",marca:"all",metric:"clics"};
+  const st=S.sd=S.sd||{tab:"resumen",q:"",l:"",marca:"all",metric:"clics",range:"28",cmp:"prev",from:"",to:""};
   const has=(v,t)=>!t||String(v).toLowerCase().includes(t.toLowerCase());
   const okQ=r=>has(r.clave,st.q)&&(st.marca==="all"||(st.marca==="solo")===brand.has(r.clave));
   const fq=()=>Q.filter(okQ),fqp=()=>Qp.filter(okQ),fp=()=>P.filter(r=>has(r.clave,st.l)),fpp=()=>Pp.filter(r=>has(r.clave,st.l));
@@ -850,16 +883,25 @@ function searchDash(wb){
 
   // ----- navegación, encabezado y filtros (fijos: así el cursor no se pierde al escribir) -----
   const tabs=el("div",{class:"sdnav",role:"tablist"}),body=el("div",{class:"sdbody"});
-  const title=el("h2"),headSub=el("div",{class:"sub",text:(start?fday(start)+" – "+fday(per[1]||"")+" · ":"")+"vs. los 28 días anteriores"});
+  const title=el("h2"),headSub=el("div",{class:"sub"});
   const qi=el("input",{type:"search",placeholder:"Introducí un texto…","aria-label":"Filtrar consultas",value:st.q,oninput:e=>{st.q=e.target.value.trim();paint();}});
   const li=el("input",{type:"search",placeholder:"Introducí un texto…","aria-label":"Filtrar páginas",value:st.l,oninput:e=>{st.l=e.target.value.trim();paint();}});
   const ms=el("select",{"aria-label":"Marca",onchange:e=>{st.marca=e.target.value;paint();}},
     ...[["all","Todas las consultas"],["solo","Solo marca"],["sin","Sin marca"]].map(([v,t])=>el("option",{value:v,text:t,selected:st.marca===v})));
-  const filt=el("div",{class:"sdfilt"},el("label",{},"Selector de consulta (contiene)",qi),el("label",{},"Selector de página (contiene)",li),el("label",{},"Marca",ms));
+  const rs=el("select",{"aria-label":"Período",onchange:e=>{st.range=e.target.value;paint();}},
+    ...[["7","Últimos 7 días"],["28","Últimos 28 días"],["90","Últimos 90 días"],["custom","Personalizado…"]].map(([v,t])=>el("option",{value:v,text:t,selected:st.range===v,})));
+  const cs=el("select",{"aria-label":"Comparar con",onchange:e=>{st.cmp=e.target.value;paint();}},
+    ...[["prev","Período anterior"],["yoy","Mismo período del año anterior"],["none","Sin comparar"]].map(([v,t])=>el("option",{value:v,text:t,selected:st.cmp===v})));
+  const fi=el("input",{type:"date","aria-label":"Desde",value:st.from,min:firstD,max:lastD,onchange:e=>{st.from=e.target.value;paint();}});
+  const ti=el("input",{type:"date","aria-label":"Hasta",value:st.to,min:firstD,max:lastD,onchange:e=>{st.to=e.target.value;paint();}});
+  const dates=el("div",{class:"sdfilt sddates"},el("label",{},"Desde",fi),el("label",{},"Hasta",ti));
+  const filt=el("div",{},el("div",{class:"sdfilt"},el("label",{},"Período",rs),el("label",{},"Comparar con",cs)),dates,
+    el("div",{class:"sdfilt",style:"margin-top:12px"},el("label",{},"Selector de consulta (contiene)",qi),el("label",{},"Selector de página (contiene)",li),el("label",{},"Marca",ms)));
   const btns=el("div",{class:"sdbtns"},
-    el("button",{type:"button",class:"gbtn",text:"Borrar filtros",onclick:()=>{st.q=st.l="";st.marca="all";qi.value=li.value="";ms.value="all";paint();}}),
+    el("button",{type:"button",class:"gbtn",text:"Borrar filtros",onclick:()=>{st.q=st.l="";st.marca="all";st.range="28";st.cmp="prev";st.from=st.to="";qi.value=li.value="";ms.value="all";rs.value="28";cs.value="prev";paint();}}),
     el("button",{type:"button",class:"gbtn",text:"Descargar informe",onclick:()=>makePdf()}));
-  root.append(tabs,el("div",{class:"sdcanvas"},el("div",{class:"sdhead"},title,headSub),el("div",{class:"sdpanel"},filt,btns),body));
+  const warn=el("div",{class:"sdwarn"});
+  root.append(tabs,el("div",{class:"sdcanvas"},el("div",{class:"sdhead"},title,headSub),el("div",{class:"sdpanel"},filt,btns),warn,body));
 
   function kpis(){
     const useDaily=!filtQ()&&!filtL();
@@ -872,7 +914,7 @@ function searchDash(wb){
     const spark=k=>useDaily&&cur.length>1?sdSpark(cur.map(r=>num(r[k])||0)):el("span");
     const dp=(a,b)=>tp&&b?sdPct(a,b):null;
     const card1=(label,val,dl,sp)=>el("div",{class:"sdk"},el("div",{class:"label",text:label}),el("div",{class:"val",text:val}),
-      el("div",{class:"row"},el("span",{class:"sdmom",text:"vs. ant."}),dl),sp?el("div",{class:"row sp"},sp):null);
+      el("div",{class:"row"},el("span",{class:"sdmom",text:st.cmp==="none"?"":"vs. "+cmpLabel()}),dl),sp?el("div",{class:"row sp"},sp):null);
     return el("div",{class:"sdks"},
       card1("Clics",fmt(tc.clics),sdDelta(dp(tc.clics,tp&&tp.clics)),spark("clics")),
       card1("Impresiones",fmt(tc.impresiones),sdDelta(dp(tc.impresiones,tp&&tp.impresiones)),spark("impresiones")),
@@ -913,9 +955,9 @@ function searchDash(wb){
       const ch=el("div"),sel=el("div",{class:"chips"});
       const draw=()=>{sel.replaceChildren(...GSC_METRICS.map(([k,l])=>el("button",{type:"button",class:"chip","aria-pressed":String(st.metric===k),text:l,onclick:()=>{st.metric=k;draw();}})));
         ch.replaceChildren();
-        if(cur.length>1){ch.append(sdLegend([["Últimos 28 días",SD_COL[1]],["28 días anteriores","#9a9ea8"]]),gscChart(cur,prv,st.metric));}
+        if(cur.length>1){ch.append(sdLegend([[fday(win.from)+" – "+fday(win.to),SD_COL[1]],...(prv.length?[[st.cmp==="yoy"?"Mismo período del año anterior":"Período anterior","#9a9ea8"]]:[])]),gscChart(cur,prv,st.metric));}
         else ch.append(el("div",{class:"empty",text:"Para ver la evolución día a día, volvé a auditar el sitio con la versión nueva."}));};
-      draw();b.append(sec("Rendimiento de los últimos 28 días",sel,ch));
+      draw();b.append(sec("Rendimiento diario del período elegido",sel,ch));
       const rows=join(fq(),fqp()).sort((a,b)=>b.c-a.c||b.i-a.i);
       b.append(sec("Rendimiento por consulta (tocá una para filtrar)",perfTable(rows.slice(0,15),"Consulta",{click:"q",intent:true})));
       const mo=months();
@@ -962,8 +1004,8 @@ function searchDash(wb){
         b.append(sec("Impresiones por mes",sdBars(mo.ks,[{name:"Impresiones",color:SD_COL[0],vals:mo.i}],null)));}
       else b.append(el("div",{class:"empty",text:"Para ver meses, volvé a auditar el sitio con la versión nueva (pide hasta 16 meses de historia)."}));
       const dn=["Domingo","Lunes","Martes","Miércoles","Jueves","Viernes","Sábado"],wc=Array(7).fill(0),wi=Array(7).fill(0);
-      daily.forEach(r=>{const d=new Date(r.clave+"T12:00:00").getDay();wc[d]+=num(r.clics)||0;wi[d]+=num(r.impresiones)||0;});
-      if(daily.length>=7){const order=[1,2,3,4,5,6,0],mc=Math.max(1,...wc),mi=Math.max(1,...wi);
+      (cur.length?cur:daily).forEach(r=>{const d=new Date(r.clave+"T12:00:00").getDay();wc[d]+=num(r.clics)||0;wi[d]+=num(r.impresiones)||0;});
+      if((cur.length?cur:daily).length>=7){const order=[1,2,3,4,5,6,0],mc=Math.max(1,...wc),mi=Math.max(1,...wi);
         b.append(el("div",{class:"sdgrid"},sec("Clics por día de la semana",el("div",{class:"hbars"},...order.map(d=>el("div",{class:"hbar"},el("div",{class:"hl",text:dn[d]}),el("div",{class:"ht"},el("i",{style:"width:"+Math.max(1.5,wc[d]/mc*100).toFixed(1)+"%"})),el("div",{class:"hv",text:fmt(wc[d])}))))),
           sec("Impresiones por día de la semana",el("div",{class:"hbars"},...order.map(d=>el("div",{class:"hbar"},el("div",{class:"hl",text:dn[d]}),el("div",{class:"ht"},el("i",{style:"width:"+Math.max(1.5,wi[d]/mi*100).toFixed(1)+"%"})),el("div",{class:"hv",text:fmt(wi[d])})))))));}
       return b;
@@ -993,6 +1035,14 @@ function searchDash(wb){
   };
   function paint(){
     tabs.replaceChildren(...SD_TABS.map(([k,l])=>el("button",{type:"button",role:"tab",class:"sdtab","aria-selected":String(st.tab===k),onclick:()=>{st.tab=k;paint();}},sv("svg",{viewBox:"0 0 24 24",width:16,height:16,fill:"none",stroke:"currentColor","stroke-width":2,"stroke-linecap":"round","stroke-linejoin":"round"},sv("path",{d:SD_ICON[k]})),l)));
+    windows();
+    rs.value=st.range;cs.value=st.cmp;fi.value=st.from;ti.value=st.to;dates.style.display=st.range==="custom"?"flex":"none";
+    headSub.textContent=fday(win.from)+" – "+fday(win.to)+(st.cmp==="none"?"":" · vs. "+fday(win.cf)+" – "+fday(win.ct));
+    const msgs=[];
+    if(!cur.length)msgs.push("No hay datos diarios en ese período.");
+    if(st.cmp!=="none"&&cur.length&&!prv.length)msgs.push(st.cmp==="yoy"?"Todavía no hay un año de historia para comparar. Google guarda unos 16 meses; probá «Período anterior».":"No hay datos suficientes del período anterior; elegí un rango más corto.");
+    if(!win.tables)msgs.push("Las tablas de consultas, páginas y países siguen mostrando los últimos 28 días: Google solo las entrega para las ventanas de 7, 28 y 90 días. Los totales y gráficos diarios sí siguen el período elegido.");
+    warn.replaceChildren(...msgs.map(m=>el("div",{class:"note",text:"ℹ "+m})));
     title.textContent="Panel de búsqueda – "+SD_TABS.find(t=>t[0]===st.tab)[1];
     body.replaceChildren(V[st.tab]());
   }

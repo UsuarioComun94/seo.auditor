@@ -234,6 +234,14 @@ def gsc_rows(result: CrawlResult, columns: list[str]) -> list[list]:
                 "ctr": round(r["ctr"], 4), "posicion": round(r["position"], 1),
                 "en_crawl": (canon_key(r["key"]) in crawled) if kind == "pagina" else "", "periodo": period,
             }))
+    # Otras ventanas del tablero: el período va codificado como «días|tipo|desde|hasta».
+    for rg in result.gsc.get("ranges", []):
+        tag = f"{rg['w']}|{rg['kind']}|{rg['start']}|{rg['end']}"
+        for kind, key in (("consulta_r", "queries"), ("pagina_r", "pages"), ("pais_r", "countries")):
+            for r in rg.get(key, []):
+                rows.append(_row(columns, {"tipo": kind, "clave": r["key"], "clics": r["clicks"],
+                                           "impresiones": r["impressions"], "ctr": round(r["ctr"], 4),
+                                           "posicion": round(r["position"], 1), "en_crawl": "", "periodo": tag}))
     return rows
 
 

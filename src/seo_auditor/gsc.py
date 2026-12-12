@@ -72,7 +72,8 @@ def fetch(svc, prop: str, today: date | None = None) -> dict:
             "country_month": _monthly(svc, prop, ["date", "country"], hist_start, e),
             "queries_prev": _optional(svc, prop, "query", ps, pe, QUERY_ROW_LIMIT),
             "pages_prev": _optional(svc, prop, "page", ps, pe, PAGE_ROW_LIMIT),
-            "countries_prev": _optional(svc, prop, "country", ps, pe, 15)}
+            "countries_prev": _optional(svc, prop, "country", ps, pe, 15),
+            "ranges": _ranges(svc, prop, end, hist_start)}
 
 
 HISTORY_DAYS = 480                # ~16 meses: lo máximo que conserva Search Console
@@ -98,6 +99,27 @@ def _monthly(svc, prop: str, dims: list[str], start: str, end: str, limit: int =
     return [{"key": key, "clicks": int(v[0]), "impressions": int(v[1]),
              "ctr": (v[0] / v[1]) if v[1] else 0.0, "position": (v[2] / v[1]) if v[1] else 0.0}
             for key, v in sorted(agg.items())]
+
+
+# Ventanas extra para el tablero: (días, tipo). El de 28 días actual y anterior ya se piden arriba.
+RANGE_SPECS = [(7, "cur"), (7, "prev"), (7, "yoy"), (28, "yoy"), (90, "cur"), (90, "prev"), (90, "yoy")]
+RANGE_LIMITS = {"queries": 500, "pages": 1000, "countries": 15}
+
+
+def _ranges(svc, prop: str, end: date, hist_start: str) -> list[dict]:
+    """Consultas, páginas y países de otras ventanas (7 y 90 días; anterior y mismo período del año pasado)."""
+    out = []
+    for w, kind in RANGE_SPECS:
+        shift = {"cur": 0, "prev": w, "yoy": 364}[kind]
+        e = end - timedelta(days=shift)
+        st = e - timedelta(days=w - 1)
+        if st.isoformat() < hist_start:
+            continue
+        item = {"w": w, "kind": kind, "start": st.isoformat(), "end": e.isoformat()}
+        for name, dim in (("queries", "query"), ("pages", "page"), ("countries", "country")):
+            item[name] = _optional(svc, prop, dim, item["start"], item["end"], RANGE_LIMITS[name])
+        out.append(item)
+    return out
 
 
 def expected_ctr(position: float) -> float:
