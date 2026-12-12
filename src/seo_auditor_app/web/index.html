@@ -63,6 +63,7 @@ body.sdmode header.top h1,body.sdmode .status{color:#eceef1}
 .sddates{margin-top:12px}
 .sdsec{background:var(--surface);border-radius:22px;padding:18px 20px;margin-top:20px}
 .sdsec h3{font-size:16px;font-weight:400;margin:0 0 12px;color:#f1f2f4}
+.sdgrid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:20px}
 .sdgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:20px}
 .sdgrid>.sdsec{margin-top:20px}
 .sd .note{color:var(--muted);font-size:12px;margin-top:8px}
@@ -873,10 +874,10 @@ function searchDash(wb){
   const cmpLabel=()=>st.cmp==="yoy"?"año ant.":"ant.";
   const intent={},brand=new Set();
   ((wb["Palabras clave"]||wb.Palabras_clave||{rows:[]}).rows||[]).filter(r=>r.tipo==="consulta").forEach(r=>{intent[r.consulta]=r;if(r.intencion==="navegacional")brand.add(r.consulta);});
-  const st=S.sd=S.sd||{tab:"resumen",q:"",l:"",marca:"all",metric:"clics",range:"28",cmp:"prev",from:"",to:""};
-  const has=(v,t)=>!t||String(v).toLowerCase().includes(t.toLowerCase());
-  const okQ=r=>has(r.clave,st.q)&&(st.marca==="all"||(st.marca==="solo")===brand.has(r.clave));
-  const fq=()=>Q.filter(okQ),fqp=()=>Qp.filter(okQ),fp=()=>P.filter(r=>has(r.clave,st.l)),fpp=()=>Pp.filter(r=>has(r.clave,st.l));
+  const st=S.sd=S.sd||{tab:"resumen",q:"",l:"",marca:"all",metric:"clics",range:"28",cmp:"prev",from:"",to:"",qm:"c",lm:"c"};
+  const has=(v,t,eq)=>!t||(eq?String(v).toLowerCase()===t.toLowerCase():String(v).toLowerCase().includes(t.toLowerCase()));
+  const okQ=r=>has(r.clave,st.q,st.qm==="e")&&(st.marca==="all"||(st.marca==="solo")===brand.has(r.clave));
+  const fq=()=>Q.filter(okQ),fqp=()=>Qp.filter(okQ),fp=()=>P.filter(r=>has(r.clave,st.l,st.lm==="e")),fpp=()=>Pp.filter(r=>has(r.clave,st.l,st.lm==="e"));
   const filtQ=()=>!!(st.q||st.marca!=="all"),filtL=()=>!!st.l;
   const join=(a,b)=>{const m=new Map(b.map(r=>[r.clave,r]));return a.map(r=>{const p=m.get(r.clave);return {k:r.clave,c:num(r.clics)||0,i:num(r.impresiones)||0,ctr:num(r.ctr)||0,pos:num(r.posicion)||0,
     pc:p?num(p.clics)||0:null,pi:p?num(p.impresiones)||0:null,ppos:p?num(p.posicion)||0:null,pctr:p?num(p.ctr)||0:null};});};
@@ -896,10 +897,12 @@ function searchDash(wb){
   const fi=el("input",{type:"date","aria-label":"Desde",value:st.from,min:firstD,max:lastD,onchange:e=>{st.from=e.target.value;paint();}});
   const ti=el("input",{type:"date","aria-label":"Hasta",value:st.to,min:firstD,max:lastD,onchange:e=>{st.to=e.target.value;paint();}});
   const dates=el("div",{class:"sdfilt sddates"},el("label",{},"Desde",fi),el("label",{},"Hasta",ti));
+  const mk=(k,lab)=>el("select",{"aria-label":lab,onchange:e=>{st[k]=e.target.value;paint();}},el("option",{value:"c",text:"Contiene",selected:st[k]==="c"}),el("option",{value:"e",text:"Igual a",selected:st[k]==="e"}));
+  const qm=mk("qm","Modo de filtro de consulta"),lm=mk("lm","Modo de filtro de página");
   const filt=el("div",{},el("div",{class:"sdfilt"},el("label",{},"Período",rs),el("label",{},"Comparar con",cs)),dates,
-    el("div",{class:"sdfilt",style:"margin-top:12px"},el("label",{},"Selector de consulta (contiene)",qi),el("label",{},"Selector de página (contiene)",li),el("label",{},"Marca",ms)));
+    el("div",{class:"sdfilt",style:"margin-top:12px"},el("label",{},"Consulta",qm,qi),el("label",{},"Página",lm,li),el("label",{},"Marca",ms)));
   const btns=el("div",{class:"sdbtns"},
-    el("button",{type:"button",class:"gbtn",text:"Borrar filtros",onclick:()=>{st.q=st.l="";st.marca="all";st.range="28";st.cmp="prev";st.from=st.to="";qi.value=li.value="";ms.value="all";rs.value="28";cs.value="prev";paint();}}),
+    el("button",{type:"button",class:"gbtn",text:"Borrar filtros",onclick:()=>{st.q=st.l="";st.qm=st.lm="c";qm.value=lm.value="c";st.marca="all";st.range="28";st.cmp="prev";st.from=st.to="";qi.value=li.value="";ms.value="all";rs.value="28";cs.value="prev";paint();}}),
     el("button",{type:"button",class:"gbtn",text:"Descargar informe",onclick:()=>makePdf()}));
   const warn=el("div",{class:"sdwarn"});
   root.append(tabs,el("div",{class:"sdcanvas"},el("div",{class:"sdhead"},title,headSub),el("div",{class:"sdpanel"},filt,btns),warn,body));
@@ -987,6 +990,9 @@ function searchDash(wb){
       const rows=join(fq(),fqp()),[up,dn]=moves(rows,20),b=el("div");
       b.append(sec("Todas las consultas (tocá una para filtrar)",perfTable(rows.slice().sort((a,b)=>b.c-a.c||b.i-a.i).slice(0,50),"Consulta",{click:"q",intent:true})));
       b.append(el("div",{class:"sdgrid"},sec("Mejoraron de posición",movesTable(up)),sec("Empeoraron de posición",movesTable(dn))));
+      const bands=[["Top 3",1,3],["Posición 4–10",4,10],["Posición 11–20",11,20]];
+      b.append(el("div",{class:"sdgrid3"},...bands.map(([l,a,z])=>{const r=rows.filter(x=>x.pos>=a&&x.pos<z+1).sort((p,q)=>q.i-p.i).slice(0,10);
+        return sec(l+" (por impresiones)",r.length?dataTable(["Consulta","Impr.","Pos."],r.map(x=>el("tr",{},el("td",{class:"url clk",title:x.k,text:x.k,onclick:()=>{st.q=x.k;st.qm="e";qi.value=x.k;qm.value="e";paint();}}),el("td",{class:"num",text:fmt(x.i)}),el("td",{class:"num",text:fmt(x.pos,1)}))),1):el("div",{class:"empty",text:"Sin consultas en este rango."}));})));
       b.append(el("div",{class:"note",text:"Se comparan consultas con al menos 20 impresiones en los dos períodos. Search Console no entrega consultas anónimas, por eso los totales de arriba pueden ser mayores."}));
       return b;
     },

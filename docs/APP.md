@@ -85,6 +85,7 @@ plantillas de Looker Studio, armado solo con lo que entrega Search Console. Pest
 | Páginas | Tabla con Δ; páginas que mejoraron y empeoraron; gráfico de burbujas de oportunidades (clics vs. impresiones) |
 | Evolución | Clics e impresiones por mes; días de la semana con más clics e impresiones |
 | Países | Los 5 países principales por mes y tabla con Δ |
+| Filtros | Cada filtro de texto (consulta, página) tiene selector «Contiene» / «Igual a». En Consultas hay tres tablas: Top 3, posición 4–10 y 11–20 (tocar una consulta la filtra) |
 | Canibalización | Consultas donde compiten varias páginas tuyas |
 | IA de Google | Clics, impresiones y CTR que Google registra en AI Overviews y AI Mode (desde 18/05/2026), con el % sobre tus clics totales y las páginas citadas. Google no entrega posición ni consulta de estas impresiones |
 | Indexación | Resultado de la inspección de URL de Google para hasta 60 páginas del sitemap (las de más impresiones primero): indexada o no, motivo, canonical elegido por Google y último rastreo |
