@@ -23,6 +23,7 @@ import requests
 AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 TOKEN_URL = "https://oauth2.googleapis.com/token"
 API_URL = "https://www.googleapis.com/webmasters/v3"
+INSPECT_URL = "https://searchconsole.googleapis.com/v1/urlInspection/index:inspect"
 SCOPE = "https://www.googleapis.com/auth/webmasters.readonly"
 
 
@@ -135,8 +136,10 @@ def authorize(client_id: str, client_secret: str, open_url, timeout: float = 180
 class RestGscService:
     """Mismo contorno que el cliente de Google: svc.searchanalytics().query(siteUrl=, body=).execute()."""
 
-    def __init__(self, store: TokenStore, session=None, token_url: str = TOKEN_URL, api_url: str = API_URL):
+    def __init__(self, store: TokenStore, session=None, token_url: str = TOKEN_URL, api_url: str = API_URL,
+                 inspect_url: str = INSPECT_URL):
         self.store, self.sess, self.token_url, self.api = store, session or requests, token_url, api_url
+        self.inspect_url = inspect_url
         self._tok, self._exp = "", 0.0
 
     def _access(self) -> str:
@@ -176,3 +179,21 @@ class RestGscService:
                         return r.json()
                 return _Call()
         return _Q()
+
+    def urlInspection(self):
+        outer = self
+
+        class _Index:
+            def inspect(self, body):
+                class _Call:
+                    def execute(_s):
+                        r = outer.sess.post(outer.inspect_url, json=body, headers={"Authorization": f"Bearer {outer._access()}"}, timeout=60)
+                        if r.status_code != 200:
+                            raise ApiError(r.status_code)
+                        return r.json()
+                return _Call()
+
+        class _Root:
+            def index(self):
+                return _Index()
+        return _Root()

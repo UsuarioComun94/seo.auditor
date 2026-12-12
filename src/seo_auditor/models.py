@@ -45,6 +45,7 @@ class PageRecord:
     cjk_ratio: float = 0.0
     spam_words: list = field(default_factory=list)
     subheading_count: int = 0            # H2 + H3
+    heading_levels: list = field(default_factory=list)  # H1..H6 en orden
     raw_word_count: int = 0              # palabras del HTML sin ejecutar JavaScript (solo si se renderizó)
     rendered_only: bool = False          # el texto principal solo existe tras ejecutar JavaScript
     # Comparación con el user-agent de Googlebot (solo own/client con compare_googlebot_ua)

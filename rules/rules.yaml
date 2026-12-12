@@ -287,6 +287,79 @@ rules:
     phase: 4
     description: "URL con impresiones en Google que el crawl no encontró: huérfana, mal enlazada o inexistente."
 
+  - id: ONP-008
+    name: title_length
+    category: onpage
+    severity: low
+    hat: white
+    modes: [own, client, competitor]
+    phase: 1
+    description: "Title demasiado largo (más de 65 caracteres, Google lo corta en los resultados) o demasiado corto (menos de 15). Heurística, no un límite oficial."
+  - id: ONP-009
+    name: meta_description_length
+    category: onpage
+    severity: low
+    hat: white
+    modes: [own, client, competitor]
+    phase: 1
+    description: "Meta description demasiado larga (más de 175 caracteres) o demasiado corta (menos de 50). Heurística, no un límite oficial."
+  - id: ONP-010
+    name: meta_description_duplicate
+    category: onpage
+    severity: low
+    hat: white
+    modes: [own, client, competitor]
+    phase: 1
+    description: "Misma meta description en 2 o más URLs indexables."
+  - id: ONP-011
+    name: heading_skip
+    category: onpage
+    severity: low
+    hat: white
+    modes: [own, client, competitor]
+    phase: 1
+    description: "Encabezados que saltan niveles (por ejemplo, de H2 a H4): la estructura del contenido queda confusa."
+  - id: ONP-012
+    name: images_without_dimensions
+    category: performance
+    severity: low
+    hat: white
+    modes: [own, client, competitor]
+    phase: 1
+    description: "Tres o más imágenes sin ancho y alto declarados: el contenido se desplaza al cargar (CLS)."
+  - id: SCH-002
+    name: schema_missing_fields
+    category: structured
+    severity: low
+    hat: white
+    modes: [own, client, competitor]
+    phase: 1
+    description: "Schema de Producto o de Negocio local sin los campos que Google pide para mostrar resultados enriquecidos (a confirmar en la documentación de Google)."
+  - id: PERF-006
+    name: cwv_needs_improvement
+    category: performance
+    severity: low
+    hat: white
+    modes: [own, client, competitor]
+    phase: 3
+    description: "Core Web Vitals en el rango mejorable: LCP entre 2,5 y 4 s, CLS entre 0,1 y 0,25 o INP entre 200 y 500 ms."
+  - id: GSC-004
+    name: sitemap_url_not_indexed
+    category: search_console
+    severity: medium
+    hat: white
+    modes: [own, client]
+    phase: 4
+    description: "URL del sitemap que Google inspeccionó y no tiene indexada (rastreada o descubierta sin indexar, u otro motivo)."
+  - id: GSC-005
+    name: google_canonical_differs
+    category: search_console
+    severity: medium
+    hat: white
+    modes: [own, client]
+    phase: 4
+    description: "Google eligió como canonical una URL distinta de la que declara la página."
+
   # ---------- Compromiso del sitio, zona gris y buenas prácticas (docs/RISK.md): solo detección ----------
   - id: ATK-001
     name: injected_spam_content

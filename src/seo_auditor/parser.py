@@ -56,6 +56,7 @@ class ParsedPage:
     canonical: str | None = None
     h1_count: int = 0
     subheading_count: int = 0
+    heading_levels: list = field(default_factory=list)   # nivel de cada H1..H6 en orden (tope 200)
     images: list[dict] = field(default_factory=list)
     links: list[str] = field(default_factory=list)
     resources: list[str] = field(default_factory=list)
@@ -155,10 +156,13 @@ class _Extractor(HTMLParser):
                 target = self._abs(href)
                 if target:
                     out.resources.append(target)
-        elif tag == "h1":
-            out.h1_count += 1
-        elif tag in ("h2", "h3"):
-            out.subheading_count += 1
+        elif tag in ("h1", "h2", "h3", "h4", "h5", "h6"):
+            if len(out.heading_levels) < 200:
+                out.heading_levels.append(int(tag[1]))
+            if tag == "h1":
+                out.h1_count += 1
+            elif tag in ("h2", "h3"):
+                out.subheading_count += 1
         elif tag == "a":
             target = self._abs(a.get("href"))
             if target:
@@ -175,7 +179,7 @@ class _Extractor(HTMLParser):
                 tracker = (self._stack[-1][2] or _PIXEL_HOST_RE.search(src)
                            or any(re.fullmatch(r"\s*[01](?:px)?\s*", a.get(k, "x")) for k in ("width", "height")))
                 if not tracker:
-                    out.images.append({"src": src, "has_alt": "alt" in a})
+                    out.images.append({"src": src, "has_alt": "alt" in a, "has_dims": bool(a.get("width") and a.get("height"))})
                 out.resources.append(src)
         elif tag in _RESOURCE_TAGS:
             target = self._abs(a.get(_RESOURCE_TAGS[tag]))

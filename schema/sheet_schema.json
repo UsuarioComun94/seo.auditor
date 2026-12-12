@@ -1,6 +1,6 @@
 {
-  "version": 7,
-  "notes": "Contrato de la planilla de Google Sheets. write_mode: append acumula una fila por corrida; replace muestra solo la última corrida (más los issues resueltos, una sola vez); manual la mantiene la persona. Las columnas y pestañas nuevas se agregaron AL FINAL para no mover las existentes. La pestaña Crawl guarda la última corrida completa hasta crawl_row_cap URLs: es la copia del crudo dentro de Drive. La sección panel define la planilla maestra (solo del administrador). v6: la pestaña Riesgo suma que_hacer y completa referencia_politica; las reglas nuevas de compromiso del sitio (ATK), zona gris (GRY) y buenas prácticas (WHT, TECH-012, solo own/client) no afectan puntaje_comparable. v7: pestaña nueva «Palabras clave» (intención de consultas y páginas, oportunidades, canibalización); Search Console suma la consulta+página.",
+  "version": 8,
+  "notes": "Contrato de la planilla de Google Sheets. write_mode: append acumula una fila por corrida; replace muestra solo la última corrida (más los issues resueltos, una sola vez); manual la mantiene la persona. Las columnas y pestañas nuevas se agregaron AL FINAL para no mover las existentes. La pestaña Crawl guarda la última corrida completa hasta crawl_row_cap URLs: es la copia del crudo dentro de Drive. La sección panel define la planilla maestra (solo del administrador). v6: la pestaña Riesgo suma que_hacer y completa referencia_politica; las reglas nuevas de compromiso del sitio (ATK), zona gris (GRY) y buenas prácticas (WHT, TECH-012, solo own/client) no afectan puntaje_comparable. v7: pestaña nueva «Palabras clave» (intención de consultas y páginas, oportunidades, canibalización); Search Console suma la consulta+página. v8: pestaña nueva «Indexación» (estado de indexación por URL según Google); Search Console suma las filas ia_fecha e ia_pagina (IA generativa de Google).",
   "tabs": [
     {
       "name": "Config",
@@ -158,6 +158,22 @@
         "hallazgo",
         "que_hacer",
         "periodo"
+      ]
+    },
+    {
+      "name": "Indexación",
+      "write_mode": "replace",
+      "purpose": "Estado de indexación de las URLs del sitemap según la inspección de Google (hasta 60 por auditoría). Se reescribe en cada corrida.",
+      "columns": [
+        "url",
+        "veredicto",
+        "estado",
+        "canonical_google",
+        "canonical_declarado",
+        "ultimo_rastreo",
+        "robots",
+        "indexacion",
+        "captura"
       ]
     },
     {

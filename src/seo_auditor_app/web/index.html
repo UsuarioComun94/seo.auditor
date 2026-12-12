@@ -773,11 +773,12 @@ function dataTable(head,rows,numFrom){
 function barCell(text,pct,title){return el("td",{class:"num dbar",title:title||""},el("i",{style:"width:"+Math.min(100,pct).toFixed(1)+"%"}),el("span",{text}));}
 /* ---------- Tablero de Búsqueda (estilo Looker Studio, con los datos de Search Console) ---------- */
 const SD_COL=["var(--a)","var(--b)","var(--c)","var(--d)","var(--e)","#9a9ea8"];
-const SD_ICON={"resumen": "M3 12h4v9H3zM10 3h4v18h-4zM17 8h4v13h-4z", "consultas": "M11 4a7 7 0 105 12l5 5 1.5-1.5-5-5A7 7 0 0011 4z", "paginas": "M6 2h9l5 5v15H6zM14 3v5h5", "evolucion": "M3 17l6-6 4 4 8-9", "paises": "M12 2a10 10 0 100 20 10 10 0 000-20zM2 12h20M12 2c3 3 3 17 0 20M12 2c-3 3-3 17 0 20", "canib": "M9 9m-6 0a6 6 0 1012 0 6 6 0 10-12 0M15 15m-6 0a6 6 0 1012 0 6 6 0 10-12 0"};
-const SD_TABS=[["resumen","Resumen"],["consultas","Consultas"],["paginas","Páginas"],["evolucion","Evolución"],["paises","Países"],["canib","Canibalización"]];
+const SD_ICON={"resumen": "M3 12h4v9H3zM10 3h4v18h-4zM17 8h4v13h-4z", "consultas": "M11 4a7 7 0 105 12l5 5 1.5-1.5-5-5A7 7 0 0011 4z", "paginas": "M6 2h9l5 5v15H6zM14 3v5h5", "evolucion": "M3 17l6-6 4 4 8-9", "paises": "M12 2a10 10 0 100 20 10 10 0 000-20zM2 12h20M12 2c3 3 3 17 0 20M12 2c-3 3-3 17 0 20", "canib": "M9 9m-6 0a6 6 0 1012 0 6 6 0 10-12 0M15 15m-6 0a6 6 0 1012 0 6 6 0 10-12 0", "ia": "M12 3l2 5 5 2-5 2-2 5-2-5-5-2 5-2zM19 15l1 2 2 1-2 1-1 2-1-2-2-1 2-1z", "indexacion": "M5 12l4 4 10-10"};
+const SD_TABS=[["resumen","Resumen"],["consultas","Consultas"],["paginas","Páginas"],["evolucion","Evolución"],["paises","Países"],["canib","Canibalización"],["ia","IA de Google"],["indexacion","Indexación"]];
 const sdAdd=(s,n)=>{const d=new Date(s+"T12:00:00");d.setDate(d.getDate()+n);return d.toISOString().slice(0,10);};
 const sdMonth=k=>{const d=new Date(k+"-15T12:00:00");return isNaN(d)?k:d.toLocaleDateString("es-AR",{month:"short",year:"2-digit"}).replace(".","");};
 const sdShort=u=>{try{const x=new URL(u);return (x.pathname+x.search)||"/";}catch(e){return u;}};
+const canonKey=u=>String(u||"").replace(/^https?:\/\/(www\.)?/,"").replace(/\/+$/,"").toLowerCase();
 const sdPct=(c,p)=>p?(c-p)/p*100:null;
 function sdDelta(v,opt){ // v: número (puede ser null); opt.inv: positivo es malo; opt.unit
   if(v==null||!Number.isFinite(v))return el("span",{class:"dl",text:"—"});
@@ -1021,6 +1022,43 @@ function searchDash(wb){
           el("td",{class:"num",style:heat(r.c,mx),text:fmt(r.c)}),el("td",{class:"num"},sdDelta(r.pc?sdPct(r.c,r.pc):null)),el("td",{class:"num",text:fmt(r.i)}),el("td",{class:"num"},sdDelta(r.pi?sdPct(r.i,r.pi):null)),
           el("td",{class:"num",text:fmt(r.ctr*100,1)+"%"}),el("td",{class:"num",text:fmt(r.pos,1)}),el("td",{class:"num"},sdDelta(r.ppos?r.ppos-r.pos:null,{unit:"",d:1})))),1)));}
       else b.append(el("div",{class:"empty",text:"Sin datos de países todavía."}));
+      return b;
+    },
+    ia(){
+      const b=el("div"),ai=by("ia_fecha").sort((a,b)=>a.clave<b.clave?-1:1);
+      if(!ai.length){
+        b.append(sec("Tus clics en las respuestas con IA de Google",el("div",{class:"empty",text:"Todavía no hay datos de IA. Google los entrega desde el 18/05/2026 y solo si el sitio tiene impresiones en AI Overviews o AI Mode. Si ya conectaste Search Console, volvé a auditar el sitio con esta versión."})));
+        return b;}
+      const inR=(rows,a,z)=>rows.filter(r=>r.clave>=a&&r.clave<=z),aiC=inR(ai,win.from,win.to),aiP=st.cmp==="none"?[]:inR(ai,win.cf,win.ct);
+      const tc=aiC.length?gscTotals(aiC):{clics:0,impresiones:0,ctr:0},tp=aiP.length?gscTotals(aiP):null,allT=cur.length?gscTotals(cur):{clics:0},allP=prv.length?gscTotals(prv):null;
+      const share=allT.clics?tc.clics/allT.clics*100:null,shareP=allP&&allP.clics&&tp?tp.clics/allP.clics*100:null;
+      const dp=(a,b)=>tp&&b?sdPct(a,b):null;
+      const k=(label,val,dl)=>el("div",{class:"sdk"},el("div",{class:"label",text:label}),el("div",{class:"val",text:val}),el("div",{class:"row"},el("span",{class:"sdmom",text:st.cmp==="none"?"":"vs. "+cmpLabel()}),dl));
+      b.append(el("div",{class:"sdks"},
+        k("Clics desde IA",fmt(tc.clics),sdDelta(dp(tc.clics,tp&&tp.clics))),
+        k("Impresiones en IA",fmt(tc.impresiones),sdDelta(dp(tc.impresiones,tp&&tp.impresiones))),
+        k("CTR en IA",fmt(tc.ctr*100,2)+" %",sdDelta(tp&&tp.impresiones?(tc.ctr-tp.ctr)*100:null,{unit:" pp",d:2})),
+        k("% de tus clics que vienen de IA",share==null?"—":fmt(share,1)+" %",sdDelta(share!=null&&shareP!=null?share-shareP:null,{unit:" pp",d:1}))));
+      if(aiC.length>1)b.append(sec("Clics desde IA por día",sdLegend([[fday(win.from)+" – "+fday(win.to),SD_COL[1]],...(aiP.length?[["Período comparado","#9a9ea8"]]:[])]),gscChart(aiC,aiP,"clics")));
+      const pg=by("ia_pagina").filter(r=>has(r.clave,st.l)).sort((a,b)=>(num(b.clics)||0)-(num(a.clics)||0)||(num(b.impresiones)||0)-(num(a.impresiones)||0)).slice(0,25),mx=Math.max(1,...pg.map(r=>num(r.clics)||0));
+      b.append(sec("Páginas que Google muestra en sus respuestas con IA",pg.length?dataTable(["Página","Clics IA","Impr. IA","CTR IA"],pg.map(r=>el("tr",{},
+        el("td",{class:"url",title:r.clave,text:sdShort(r.clave)}),el("td",{class:"num",style:heat(num(r.clics)||0,mx),text:fmt(num(r.clics)||0)}),el("td",{class:"num",text:fmt(num(r.impresiones)||0)}),el("td",{class:"num",text:fmt((num(r.ctr)||0)*100,1)+" %"}))),1):el("div",{class:"empty",text:"Sin páginas con impresiones de IA."})));
+      b.append(el("div",{class:"note",text:"Datos de Search Console (AI Overviews y AI Mode). Google no entrega la posición ni la consulta de estas impresiones y las cuenta también dentro del total."}));
+      return b;
+    },
+    indexacion(){
+      const T=wb["Indexación"]||wb.Indexacion,rows=(T&&T.rows)||[],b=el("div");
+      if(!rows.length){b.append(sec("Indexación según Google",el("div",{class:"empty",text:"Todavía no hay datos. Con Search Console conectado, la próxima auditoría inspecciona hasta 60 páginas del sitemap y muestra acá si Google las indexó."})));return b;}
+      const okr=rows.filter(r=>r.veredicto==="PASS"),bad=rows.filter(r=>r.veredicto!=="PASS");
+      const mism=r=>r.canonical_google&&r.canonical_declarado&&canonKey(r.canonical_google)!==canonKey(r.canonical_declarado),diff=rows.filter(mism);
+      const k=(label,val,note)=>el("div",{class:"sdk"},el("div",{class:"label",text:label}),el("div",{class:"val",text:val}),el("div",{class:"row"},el("span",{class:"sdmom",text:note||""})));
+      b.append(el("div",{class:"sdks"},k("Inspeccionadas",fmt(rows.length),""),k("Indexadas",fmt(okr.length),fmt(okr.length/rows.length*100,0)+" %"),
+        k("No indexadas",fmt(bad.length),bad.length?"revisar":"todo bien"),k("Canonical distinto",fmt(diff.length),diff.length?"Google eligió otra URL":"coinciden")));
+      const flt=rows.filter(r=>has(r.url,st.l)),order=[...flt.filter(r=>r.veredicto!=="PASS"),...flt.filter(r=>r.veredicto==="PASS")];
+      b.append(sec("Estado por página (primero las no indexadas)",dataTable(["Página","Estado según Google","Resultado","Canonical elegido por Google","Último rastreo"],order.slice(0,80).map(r=>
+        el("tr",{},el("td",{class:"url",title:r.url,text:sdShort(r.url)}),el("td",{text:r.estado||"—"}),el("td",{class:"dl "+(r.veredicto==="PASS"?"up":"down"),text:r.veredicto==="PASS"?"Indexada":"No indexada"}),
+          el("td",{class:"url",title:r.canonical_google||"",text:mism(r)?sdShort(r.canonical_google):"—"}),el("td",{text:String(r.ultimo_rastreo||"").slice(0,10)||"—"}))),9)));
+      b.append(el("div",{class:"note",text:"Datos de la inspección de URL de Search Console. Google limita las consultas por día, por eso se revisan primero las páginas del sitemap con más impresiones."}));
       return b;
     },
     canib(){

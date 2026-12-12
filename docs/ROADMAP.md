@@ -72,3 +72,10 @@ Se auditaron 3 sitios reales (2 propios y 1 de competencia) con el workflow `Val
 
 Quedan abiertos: confirmar WHT-002 (portada sin datos estructurados) y la ausencia de H1 en archivos de WordPress
 con más sitios, y repetir la validación con 5 a 10 sitios antes de dar el puntaje por calibrado.
+
+## Etapa 17 · Datos de IA, indexación real y calidad on-page (v0.8.0)
+
+- Search Console: se piden los datos de IA generativa (`scope=generativeAi`) y la inspección de URL (60 páginas por auditoría, tope por cuota de Google). Nueva pestaña «Indexación» en la planilla y dos pestañas nuevas en el tablero.
+- Reglas nuevas: ONP-008 a ONP-012 (largo de título y descripción, descripciones repetidas, saltos de encabezado, imágenes sin dimensiones), SCH-002 (Product/LocalBusiness incompletos), PERF-006 (Core Web Vitals en «necesita mejorar»), GSC-004 (página del sitemap no indexada) y GSC-005 (Google eligió otro canonical).
+- Los puntajes pueden bajar unos puntos por las reglas nuevas (todas de severidad baja o media).
+- Sin verificar contra Google real: el parámetro de IA y la inspección de URL se probaron con datos simulados.

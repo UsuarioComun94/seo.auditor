@@ -37,6 +37,15 @@ RECOMMENDATIONS = {
     "ONP-004": "Agregar un H1 que describa el tema de la página.",
     "ONP-005": "Dejar un único H1 y usar H2/H3 para el resto.",
     "ONP-007": "El texto de esta página casi no existe: su contenido está dentro de un iframe, y Google lo asocia a la dirección del iframe, no a esta página. Pasá ese contenido a texto y encabezados de la propia página (en Google Sites, usá bloques de texto en vez de incrustar otra página o documento).",
+    "ONP-008": "Reescribir el title: entre 15 y 65 caracteres, con la búsqueda principal al comienzo y el beneficio después.",
+    "ONP-009": "Reescribir la meta description: entre 50 y 175 caracteres, que responda lo que busca la persona y la invite a entrar.",
+    "ONP-010": "Dar a cada página una meta description propia; si no se puede escribir una, mejor dejarla vacía y que Google arme el extracto.",
+    "ONP-011": "Ordenar los encabezados sin saltar niveles (H1, luego H2, luego H3).",
+    "ONP-012": "Declarar width y height en cada imagen (o usar aspect-ratio en CSS) para reservar el espacio antes de que cargue.",
+    "SCH-002": "Completar los campos que faltan del schema (Producto: name y offers, review o aggregateRating; Negocio local: name y address) y validarlo con la prueba de resultados enriquecidos de Google.",
+    "PERF-006": "Todavía no es malo, pero falta para estar en verde: optimizar la imagen principal (LCP), reservar espacio a imágenes y anuncios (CLS) y reducir JavaScript que bloquea (INP).",
+    "GSC-004": "Mirar el motivo en Search Console (inspección de URL): si es contenido delgado o repetido, ampliarlo o fusionarlo; si es poco enlazado, sumar enlaces internos; si no debe indexarse, sacarlo del sitemap.",
+    "GSC-005": "Google considera principal a otra URL: unificar el canonical, las redirecciones y los enlaces internos hacia la versión que querés posicionar, o consolidar el contenido duplicado.",
     "ONP-006": "Agregar un atributo alt descriptivo (o alt vacío si la imagen es decorativa).",
 }
 
@@ -99,6 +108,30 @@ def _is_error(rec: PageRecord) -> bool:
     return rec.status == 0 or rec.status >= 400
 
 
+TITLE_MAX, TITLE_MIN, DESC_MAX, DESC_MIN, IMG_NODIM_MIN = 65, 15, 175, 50, 3
+LCP_OK, CLS_OK, INP_OK = 2500, 0.1, 200      # umbral entre «bueno» y «mejorable» (web.dev)
+
+
+def geo_schema_gaps(blocks: list[str]) -> list[str]:
+    """Campos que faltan en schema de Producto o de Negocio local (solo bloques con JSON válido)."""
+    out: list[str] = []
+    for node in geo._jsonld_nodes(blocks):
+        types = node.get("@type")
+        types = types if isinstance(types, list) else [types]
+        types = {str(t) for t in types if t}
+        if "Product" in types:
+            miss = [k for k in ("name",) if not node.get(k)]
+            if not any(node.get(k) for k in ("offers", "review", "aggregateRating")):
+                miss.append("offers, review o aggregateRating")
+            if miss:
+                out.append("Product sin " + " ni ".join(miss))
+        if types & {"LocalBusiness", "Store", "Restaurant", "ProfessionalService"}:
+            miss = [k for k in ("name", "address") if not node.get(k)]
+            if miss:
+                out.append("Negocio local sin " + " ni ".join(miss))
+    return list(dict.fromkeys(out))
+
+
 LCP_POOR, CLS_POOR, INP_POOR, TBT_POOR, TTFB_SLOW, SCORE_LOW = 4000, 0.25, 500, 600, 1800, 50
 
 
@@ -134,6 +167,18 @@ def _perf_checks(em: "_Emitter", result: CrawlResult) -> None:
             ttfb.append(f"campo p75 {field['ttfb_ms']:.0f} ms")
         if ttfb:
             em.add("PERF-005", url, "TTFB alto: " + ", ".join(ttfb))
+        mid = []
+        lcp_v = field.get("lcp_ms") or lab["lcp_ms"] or 0
+        cls_v = field.get("cls") if field.get("cls") is not None else (lab["cls"] or 0)
+        inp_v = field.get("inp_ms") or 0
+        if LCP_OK < lcp_v <= LCP_POOR:
+            mid.append(f"LCP {lcp_v / 1000:.1f} s")
+        if CLS_OK < cls_v <= CLS_POOR:
+            mid.append(f"CLS {cls_v:.2f}")
+        if INP_OK < inp_v <= INP_POOR:
+            mid.append(f"INP {inp_v:.0f} ms")
+        if mid:
+            em.add("PERF-006", url, "rango mejorable: " + ", ".join(mid))
 
 
 def _gsc_checks(em: "_Emitter", result: CrawlResult, pages: dict, scope) -> None:
@@ -154,6 +199,15 @@ def _gsc_checks(em: "_Emitter", result: CrawlResult, pages: dict, scope) -> None
             target = crawled.get(key)
             em.add("GSC-002", target.url if target else r["key"],
                    f"{r['impressions']} impresiones, posición media {r['position']:.1f}, CTR {r['ctr'] * 100:.1f}% (esperable ≥ {exp * 50:.1f}%)")
+    for ins in result.gsc.get("inspection", []):
+        page = crawled.get(canon_key(ins.get("url", "")))
+        if page is None:
+            continue
+        if page.in_sitemap and page.indexable and not _is_alias(page, pages) and ins.get("verdict") not in ("PASS", None, ""):
+            em.add("GSC-004", page.url, f"Google la inspeccionó y no está indexada: {ins.get('coverage') or ins.get('verdict')}")
+        gc, uc = ins.get("google_canonical", ""), ins.get("user_canonical", "")
+        if gc and uc and canon_key(gc) != canon_key(uc):
+            em.add("GSC-005", page.url, f"Google eligió {gc[:90]} y la página declara {uc[:90]}")
     if not result.truncated:
         for key, r in gsc_pages.items():
             if key not in crawled and r["impressions"] >= 5:
@@ -242,10 +296,35 @@ def run_checks(result: CrawlResult, rules: dict[str, Rule], scope: Scope | None 
                 except ValueError as exc:  # JSONDecodeError es subclase de ValueError
                     em.add("SCH-001", p.url, f"JSON-LD #{n} inválido: {str(exc)[:120]}", f"jsonld-{n}")
         if p.indexable and not alias:
+            title = (p.title or "").strip()
+            if title and (len(title) > TITLE_MAX or len(title) < TITLE_MIN):
+                em.add("ONP-008", p.url, f"title de {len(title)} caracteres")
+            desc = (p.meta_description or "").strip()
+            if desc and (len(desc) > DESC_MAX or len(desc) < DESC_MIN):
+                em.add("ONP-009", p.url, f"meta description de {len(desc)} caracteres")
+            lv = p.heading_levels
+            skips = [(a, b) for a, b in zip(lv, lv[1:]) if b > a + 1]
+            if skips:
+                em.add("ONP-011", p.url, f"salta de H{skips[0][0]} a H{skips[0][1]}" + (f" (y {len(skips) - 1} más)" if len(skips) > 1 else ""))
+            nodim = [i["src"] for i in p.images if not i.get("has_dims", True)]
+            if len(nodim) >= IMG_NODIM_MIN:
+                em.add("ONP-012", p.url, f"{len(nodim)} imágenes sin width y height, por ejemplo {nodim[0][:80]}")
+            for fields_msg in geo_schema_gaps(p.jsonld):
+                em.add("SCH-002", p.url, fields_msg, fields_msg)
             if not (p.meta_description or "").strip():
                 em.add("ONP-003", p.url, "sin meta description")
             if p.h1_count == 0:
                 em.add("ONP-004", p.url, "sin H1")
+
+    by_desc: dict[str, list[str]] = defaultdict(list)
+    for p in pages.values():
+        d = " ".join((p.meta_description or "").split()).casefold()
+        if p.indexable and d and not _is_alias(p, pages):
+            by_desc[d].append(p.url)
+    for d, urls in by_desc.items():
+        if len(urls) > 1:
+            for u in urls:
+                em.add("ONP-010", u, f"misma meta description en {len(urls)} URLs: «{d[:70]}»", d[:60])
 
     # Bucles puros (A→B→A): todos sus miembros son destino de otro, así que ninguno es "inicio de cadena".
     reported_cycles: set[frozenset] = set()

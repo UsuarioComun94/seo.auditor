@@ -219,11 +219,14 @@ def test_expected_ctr_curve_and_fetch_window():
     assert (out["start"], out["end"]) == ("2026-10-28", "2026-11-24")     # 28 días, sin los últimos 3
     assert [b["dimensions"] for _, b in Svc.bodies] == [["page"], ["query"], ["query", "page"], ["date"], ["device"], ["country"],
                                                          ["date"], ["date", "device"], ["date", "country"],
-                                                         ["query"], ["page"], ["country"]] + [["query"], ["page"], ["country"]] * 7
+                                                         ["query"], ["page"], ["country"]] + [["query"], ["page"], ["country"]] * 7 + [["date"], ["page"]]
     hist = Svc.bodies[6][1]
     assert hist["startDate"] == "2025-08-02" and hist["endDate"] == "2026-11-24"     # ~16 meses
     prev = Svc.bodies[9][1]
     assert (prev["startDate"], prev["endDate"]) == ("2026-09-30", "2026-10-27")      # los 28 días anteriores
+    ai = [b for _, b in Svc.bodies if b.get("scope") == "generativeAi"]
+    assert [b["dimensions"] for b in ai] == [["date"], ["page"]] and ai[0]["startDate"] == "2026-05-18"   # IA: desde que Google la entrega
+    assert len(out["ai_dates"]) == 1 and len(out["ai_pages"]) == 1
     rg = {(r["w"], r["kind"]): r for r in out["ranges"]}
     assert set(rg) == {(7, "cur"), (7, "prev"), (7, "yoy"), (28, "yoy"), (90, "cur"), (90, "prev"), (90, "yoy")}
     assert (rg[(90, "cur")]["start"], rg[(90, "cur")]["end"]) == ("2026-08-27", "2026-11-24")

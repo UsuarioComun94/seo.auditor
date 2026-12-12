@@ -86,6 +86,8 @@ plantillas de Looker Studio, armado solo con lo que entrega Search Console. Pest
 | Evolución | Clics e impresiones por mes; días de la semana con más clics e impresiones |
 | Países | Los 5 países principales por mes y tabla con Δ |
 | Canibalización | Consultas donde compiten varias páginas tuyas |
+| IA de Google | Clics, impresiones y CTR que Google registra en AI Overviews y AI Mode (desde 18/05/2026), con el % sobre tus clics totales y las páginas citadas. Google no entrega posición ni consulta de estas impresiones |
+| Indexación | Resultado de la inspección de URL de Google para hasta 60 páginas del sitemap (las de más impresiones primero): indexada o no, motivo, canonical elegido por Google y último rastreo |
 
 Período y comparación: se puede elegir los últimos 7, 28 o 90 días, o fechas a elección, y comparar contra el período anterior, el
 mismo período del año anterior o nada. Los totales, el gráfico diario y los días de la semana siguen cualquier rango; las tablas de

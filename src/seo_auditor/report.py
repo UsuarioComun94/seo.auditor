@@ -144,6 +144,8 @@ def build_tabs(result: CrawlResult, issues: list[Issue], run_id: str, csv_link: 
     # Si Search Console no respondió, la pestaña NO se toca (se conservan los datos de la última corrida buena).
     if "Search Console" in cols and result.gsc_status == "ok":
         tabs["Search Console"] = gsc_rows(result, cols["Search Console"])
+    if "Indexación" in cols and result.gsc_status == "ok" and result.gsc.get("inspection"):
+        tabs["Indexación"] = indexacion_rows(result, cols["Indexación"])
     if "Palabras clave" in cols and result.gsc_status != "no_disponible":
         from . import keywords
         tabs["Palabras clave"] = keywords.tab_rows(result, cols["Palabras clave"])
@@ -218,6 +220,15 @@ def performance_rows(result: CrawlResult, columns: list[str], run_id: str, when:
     return rows
 
 
+def indexacion_rows(result: CrawlResult, columns: list[str]) -> list[list]:
+    stamp = result.finished_at or ""
+    return [_row(columns, {"url": i["url"], "veredicto": i.get("verdict", ""), "estado": i.get("coverage", ""),
+                           "canonical_google": i.get("google_canonical", ""), "canonical_declarado": i.get("user_canonical", ""),
+                           "ultimo_rastreo": i.get("last_crawl", ""), "robots": i.get("robots", ""),
+                           "indexacion": i.get("indexing", ""), "captura": stamp})
+            for i in result.gsc.get("inspection", [])]
+
+
 def gsc_rows(result: CrawlResult, columns: list[str]) -> list[list]:
     from .urls import canon_key
     crawled = {canon_key(u) for u in result.pages}
@@ -227,11 +238,11 @@ def gsc_rows(result: CrawlResult, columns: list[str]) -> list[list]:
                       ("pais", "countries"),
                       ("historia", "history"), ("dispositivo_mes", "device_month"), ("pais_mes", "country_month"),
                       ("consulta_prev", "queries_prev"), ("pagina_prev", "pages_prev"),
-                      ("pais_prev", "countries_prev")):
+                      ("pais_prev", "countries_prev"), ("ia_fecha", "ai_dates"), ("ia_pagina", "ai_pages")):
         for r in result.gsc.get(key, []):
             rows.append(_row(columns, {
                 "tipo": kind, "clave": r["key"], "clics": r["clicks"], "impresiones": r["impressions"],
-                "ctr": round(r["ctr"], 4), "posicion": round(r["position"], 1),
+                "ctr": round(r["ctr"], 4), "posicion": round(r.get("position") or 0, 1),
                 "en_crawl": (canon_key(r["key"]) in crawled) if kind == "pagina" else "", "periodo": period,
             }))
     # Otras ventanas del tablero: el período va codificado como «días|tipo|desde|hasta».

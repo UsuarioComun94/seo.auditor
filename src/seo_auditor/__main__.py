@@ -28,7 +28,7 @@ from .config import ClientConfig, ConfigError, load_config
 from .crawler import CrawlAbort, Crawler
 from .expected import check_expected
 from .fetcher import host_problem, is_public_host
-from .gsc import GscError, fetch as gsc_fetch
+from .gsc import GscError, fetch as gsc_fetch, inspect_urls as gsc_inspect, pick_inspection_urls
 from .models import CrawlResult
 from .pagespeed import CruxClient, PsiClient, measure as measure_performance
 from .platform import load_platforms, platform_label
@@ -135,9 +135,16 @@ def audit_site(cfg: ClientConfig, ctx: Context, *, publish: bool, upload_csv: bo
         print(f"{pre}Rendimiento: {result.perf_status}")
     if publish and cfg.search_console and cfg.mode in ("own", "client"):
         try:
-            result.gsc = gsc_fetch(build_gsc_service(ctx.local) if ctx.local is not None else build_gsc_service(), cfg.search_console)
+            gsc_svc = build_gsc_service(ctx.local) if ctx.local is not None else build_gsc_service()
+            result.gsc = gsc_fetch(gsc_svc, cfg.search_console)
             result.gsc_status = "ok"
             print(f"{pre}Search Console: {len(result.gsc['pages'])} páginas y {len(result.gsc['queries'])} consultas")
+            try:
+                urls = pick_inspection_urls(result)
+                result.gsc["inspection"] = gsc_inspect(gsc_svc, cfg.search_console, urls)
+                print(f"{pre}Indexación inspeccionada: {len(result.gsc['inspection'])} de {len(urls)} URLs")
+            except Exception as exc:  # noqa: BLE001 - dato opcional
+                print(f"AVISO {pre}Inspección de URLs no disponible: {type(exc).__name__}", file=sys.stderr)
         except GscError as exc:
             result.gsc_status = "no_disponible"
             who = "tu cuenta de Google" if ctx.local is not None else "el service account"

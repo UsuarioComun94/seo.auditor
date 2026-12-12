@@ -20,8 +20,9 @@ class GscError(RuntimeError):
     pass
 
 
-def _query(svc, prop: str, dimension: str, start: str, end: str, limit: int) -> list[dict]:
+def _query(svc, prop: str, dimension: str, start: str, end: str, limit: int, extra: dict | None = None) -> list[dict]:
     body = {"startDate": start, "endDate": end, "dimensions": [dimension], "rowLimit": limit, "dataState": "final"}
+    body.update(extra or {})
     try:
         resp = svc.searchanalytics().query(siteUrl=prop, body=body).execute()
     except Exception as exc:  # noqa: BLE001
@@ -43,10 +44,10 @@ def _pairs(svc, prop: str, start: str, end: str, limit: int = PAIR_ROW_LIMIT) ->
             for r in resp.get("rows", []) if len(r.get("keys", [])) == 2]
 
 
-def _optional(svc, prop: str, dimension: str, start: str, end: str, limit: int) -> list[dict]:
+def _optional(svc, prop: str, dimension: str, start: str, end: str, limit: int, extra: dict | None = None) -> list[dict]:
     """Datos de contexto (evolución, dispositivos, países): si fallan se sigue sin ellos, no son críticos."""
     try:
-        return _query(svc, prop, dimension, start, end, limit)
+        return _query(svc, prop, dimension, start, end, limit, extra)
     except GscError:
         return []
 
@@ -73,9 +74,15 @@ def fetch(svc, prop: str, today: date | None = None) -> dict:
             "queries_prev": _optional(svc, prop, "query", ps, pe, QUERY_ROW_LIMIT),
             "pages_prev": _optional(svc, prop, "page", ps, pe, PAGE_ROW_LIMIT),
             "countries_prev": _optional(svc, prop, "country", ps, pe, 15),
-            "ranges": _ranges(svc, prop, end, hist_start)}
+            "ranges": _ranges(svc, prop, end, hist_start),
+            # IA generativa de Google (AI Overviews y AI Mode): clics, impresiones y CTR; sin posición ni consulta.
+            "ai_dates": _optional(svc, prop, "date", max(hist_start, AI_FIRST_DAY), e, HISTORY_DAYS + 5, AI_SCOPE),
+            "ai_pages": _optional(svc, prop, "page", max(s, AI_FIRST_DAY), e, 200, AI_SCOPE)}
 
 
+AI_FIRST_DAY = "2026-05-18"       # desde cuándo Google entrega datos de IA generativa
+AI_SCOPE = {"scope": "generativeAi"}
+INSPECT_LIMIT = 60                # URLs inspeccionadas por auditoría (el cupo diario de Google es por propiedad)
 HISTORY_DAYS = 480                # ~16 meses: lo máximo que conserva Search Console
 
 
@@ -125,3 +132,34 @@ def _ranges(svc, prop: str, end: date, hist_start: str) -> list[dict]:
 def expected_ctr(position: float) -> float:
     """CTR orgánico típico por posición (aproximado; sirve como umbral, no como promesa)."""
     return 0.08 if position <= 3 else 0.03 if position <= 6 else 0.015 if position <= 10 else 0.0
+
+
+def inspect_urls(svc, prop: str, urls: list[str], limit: int = INSPECT_LIMIT) -> list[dict]:
+    """Estado de indexación de cada URL según Google (API de inspección). Se corta sin error al agotar el cupo."""
+    out: list[dict] = []
+    for url in urls[:limit]:
+        body = {"inspectionUrl": url, "siteUrl": prop, "languageCode": "es-AR"}
+        try:
+            resp = svc.urlInspection().index().inspect(body=body).execute()
+        except Exception as exc:  # noqa: BLE001
+            status = getattr(getattr(exc, "resp", None), "status", None) or getattr(exc, "status", None)
+            if status in (403, 429) or "429" in str(exc) or "quota" in str(exc).lower():
+                break                       # cupo diario o permisos: no insistir
+            continue
+        ix = (resp.get("inspectionResult") or {}).get("indexStatusResult") or {}
+        if not ix:
+            continue
+        out.append({"url": url, "verdict": ix.get("verdict", ""), "coverage": ix.get("coverageState", ""),
+                    "google_canonical": ix.get("googleCanonical", ""), "user_canonical": ix.get("userCanonical", ""),
+                    "last_crawl": ix.get("lastCrawlTime", ""), "robots": ix.get("robotsTxtState", ""),
+                    "indexing": ix.get("indexingState", ""), "fetch": ix.get("pageFetchState", "")})
+    return out
+
+
+def pick_inspection_urls(result, limit: int = INSPECT_LIMIT) -> list[str]:
+    """Qué URLs inspeccionar: primero las del sitemap indexables con más impresiones, después el resto del sitemap."""
+    from .urls import canon_key
+    impr = {canon_key(r["key"]): r["impressions"] for r in result.gsc.get("pages", [])}
+    cand = [p for p in result.pages.values() if p.indexable and p.in_sitemap]
+    cand.sort(key=lambda p: (-impr.get(canon_key(p.url), 0), p.depth, p.url))
+    return [p.url for p in cand[:limit]]
