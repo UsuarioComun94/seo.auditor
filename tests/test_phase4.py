@@ -219,13 +219,15 @@ def test_expected_ctr_curve_and_fetch_window():
     assert (out["start"], out["end"]) == ("2026-10-28", "2026-11-24")     # 28 días, sin los últimos 3
     assert [b["dimensions"] for _, b in Svc.bodies] == [["page"], ["query"], ["query", "page"], ["date"], ["device"], ["country"],
                                                          ["date"], ["date", "device"], ["date", "country"],
-                                                         ["query"], ["page"], ["country"]] + [["query"], ["page"], ["country"]] * 7 + [["date"], ["page"]]
+                                                         ["query"], ["page"], ["country"]] + [["query"], ["page"], ["country"]] * 7 + [["date", "query"], ["date"], ["page"]]
     hist = Svc.bodies[6][1]
     assert hist["startDate"] == "2025-08-02" and hist["endDate"] == "2026-11-24"     # ~16 meses
     prev = Svc.bodies[9][1]
     assert (prev["startDate"], prev["endDate"]) == ("2026-09-30", "2026-10-27")      # los 28 días anteriores
     ai = [b for _, b in Svc.bodies if b.get("scope") == "generativeAi"]
     assert [b["dimensions"] for b in ai] == [["date"], ["page"]] and ai[0]["startDate"] == "2026-05-18"   # IA: desde que Google la entrega
+    rank = [b for _, b in Svc.bodies if b["dimensions"] == ["date", "query"]][0]
+    assert rank["startDate"] == "2026-08-27" and rank["rowLimit"] == 25000 and out["rank_days"] == []   # 90 días; filas de 1 clave se ignoran
     assert len(out["ai_dates"]) == 1 and len(out["ai_pages"]) == 1
     rg = {(r["w"], r["kind"]): r for r in out["ranges"]}
     assert set(rg) == {(7, "cur"), (7, "prev"), (7, "yoy"), (28, "yoy"), (90, "cur"), (90, "prev"), (90, "yoy")}
@@ -424,3 +426,24 @@ def test_monthly_series_aggregate_by_month_and_weighted_position():
     assert [r["key"] for r in out] == ["2026-10|MOBILE", "2026-11|MOBILE"]
     assert out[0]["clicks"] == 5 and out[0]["impressions"] == 400 and out[0]["position"] == 7.0
     assert round(out[0]["ctr"], 4) == 0.0125
+
+
+def test_rank_bands_count_queries_per_day_and_stop_when_page_is_short():
+    from seo_auditor.gsc import _rank_bands
+
+    class Svc:
+        calls = 0
+
+        def searchanalytics(self):
+            return self
+
+        def query(self, siteUrl, body):
+            Svc.calls += 1
+            rows = [{"keys": ["2026-11-01", q], "position": p} for q, p in
+                    [("a", 1.2), ("b", 3.9), ("c", 4.0), ("d", 10.9), ("e", 11.0), ("f", 20.9), ("g", 21.0), ("h", 0)]]
+            rows.append({"keys": ["2026-11-02", "a"], "position": 2})
+            return type("E", (), {"execute": lambda s: {"rows": rows}})()
+
+    out = _rank_bands(Svc(), "p", "2026-11-01", "2026-11-02")
+    assert Svc.calls == 1
+    assert out == [{"key": "2026-11-01", "top3": 2, "top10": 2, "top20": 2}, {"key": "2026-11-02", "top3": 1, "top10": 0, "top20": 0}]

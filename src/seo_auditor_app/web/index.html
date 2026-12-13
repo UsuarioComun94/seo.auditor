@@ -777,7 +777,7 @@ const SD_COL=["var(--a)","var(--b)","var(--c)","var(--d)","var(--e)","#9a9ea8"];
 const SD_ICON={"resumen": "M3 12h4v9H3zM10 3h4v18h-4zM17 8h4v13h-4z", "consultas": "M11 4a7 7 0 105 12l5 5 1.5-1.5-5-5A7 7 0 0011 4z", "paginas": "M6 2h9l5 5v15H6zM14 3v5h5", "evolucion": "M3 17l6-6 4 4 8-9", "paises": "M12 2a10 10 0 100 20 10 10 0 000-20zM2 12h20M12 2c3 3 3 17 0 20M12 2c-3 3-3 17 0 20", "canib": "M9 9m-6 0a6 6 0 1012 0 6 6 0 10-12 0M15 15m-6 0a6 6 0 1012 0 6 6 0 10-12 0", "ia": "M12 3l2 5 5 2-5 2-2 5-2-5-5-2 5-2zM19 15l1 2 2 1-2 1-1 2-1-2-2-1 2-1z", "indexacion": "M5 12l4 4 10-10"};
 const SD_TABS=[["resumen","Resumen"],["consultas","Consultas"],["paginas","Páginas"],["evolucion","Evolución"],["paises","Países"],["canib","Canibalización"],["ia","IA de Google"],["indexacion","Indexación"]];
 const sdAdd=(s,n)=>{const d=new Date(s+"T12:00:00");d.setDate(d.getDate()+n);return d.toISOString().slice(0,10);};
-const sdMonth=k=>{const d=new Date(k+"-15T12:00:00");return isNaN(d)?k:d.toLocaleDateString("es-AR",{month:"short",year:"2-digit"}).replace(".","");};
+const sdMonth=k=>{const day=k.length>7,d=new Date(day?k+"T12:00:00":k+"-15T12:00:00");return isNaN(d)?k:d.toLocaleDateString("es-AR",day?{day:"numeric",month:"short"}:{month:"short",year:"2-digit"}).replace(".","");};
 const sdShort=u=>{try{const x=new URL(u);return (x.pathname+x.search)||"/";}catch(e){return u;}};
 const canonKey=u=>String(u||"").replace(/^https?:\/\/(www\.)?/,"").replace(/\/+$/,"").toLowerCase();
 const sdPct=(c,p)=>p?(c-p)/p*100:null;
@@ -812,6 +812,26 @@ function sdBars(months,stacks,line,fmtv){
     months.forEach((_,i)=>{s.append(sv("circle",{cx:X(i),cy:LY(line.vals[i]||0),r:3,fill:"var(--b)"}));
       if(n<=18){const v=fmt(line.vals[i]||0),w=v.length*6.4+8,x=X(i),y=LY(line.vals[i]||0)-20;
         s.append(sv("rect",{x:x-w/2,y,width:w,height:14,rx:2,fill:"var(--b)"}));const t=sv("text",{x,y:y+10.5,"text-anchor":"middle","font-size":10,fill:"#1b1c1f","font-weight":700});t.textContent=v;s.append(t);}});}
+  return s;
+}
+/* Treemap (squarified) de países: items=[{n,v,c}] */
+function sdTreemap(items,W,H){
+  const tot=items.reduce((a,i)=>a+i.v,0),s=sv("svg",{class:"chart",viewBox:`0 0 ${W} ${H}`,role:"img","aria-label":"Mapa de países por clics"});
+  if(!tot)return s;
+  let nodes=items.filter(i=>i.v>0).sort((a,b)=>b.v-a.v).map(i=>({...i,a:i.v/tot*W*H})),x=0,y=0,w=W,h=H;
+  const worst=(row,side)=>{const sm=row.reduce((a,r)=>a+r.a,0),mx=Math.max(...row.map(r=>r.a)),mn=Math.min(...row.map(r=>r.a));return Math.max(side*side*mx/(sm*sm),sm*sm/(side*side*mn));};
+  const place=row=>{const sm=row.reduce((a,r)=>a+r.a,0);
+    if(w>=h){const rw=sm/h;let yy=y;row.forEach(r=>{const rh=r.a/rw;draw(r,x,yy,rw,rh);yy+=rh;});x+=rw;w-=rw;}
+    else{const rh=sm/w;let xx=x;row.forEach(r=>{const rw=r.a/rh;draw(r,xx,y,rw,rh);xx+=rw;});y+=rh;h-=rh;}};
+  const draw=(r,rx,ry,rw,rh)=>{const g=sv("g",{tabindex:0});
+    g.append(sv("rect",{x:rx+1,y:ry+1,width:Math.max(0,rw-2),height:Math.max(0,rh-2),fill:r.c,rx:3}));
+    if(rw>46&&rh>26){const t=sv("text",{x:rx+8,y:ry+18,"font-size":12,"font-weight":700,fill:"#1b1c1f"});t.textContent=r.n;g.append(t);
+      const t2=sv("text",{x:rx+8,y:ry+33,"font-size":11,fill:"#1b1c1f"});t2.textContent=fmt(r.v)+" ("+fmt(r.v/tot*100,0)+"%)";if(rh>40)g.append(t2);}
+    tipOn(g,r.n+" — "+fmt(r.v)+" clics ("+fmt(r.v/tot*100,1)+"%)");s.append(g);};
+  let row=[];
+  while(nodes.length){const n=nodes[0],side=Math.min(w,h);
+    if(!row.length||worst([...row,n],side)<=worst(row,side)){row.push(n);nodes.shift();}else{place(row);row=[];}}
+  if(row.length)place(row);
   return s;
 }
 function sdLegend(items){return el("div",{class:"legend"},...items.map(([n,c])=>el("span",{},el("i",{style:"background:"+c}),n)));}
@@ -1010,6 +1030,17 @@ function searchDash(wb){
       if(mo.ks.length>1){b.append(sec("Clics por mes",sdBars(mo.ks,[{name:"Clics",color:SD_COL[1],vals:mo.c}],null)));
         b.append(sec("Impresiones por mes",sdBars(mo.ks,[{name:"Impresiones",color:SD_COL[0],vals:mo.i}],null)));}
       else b.append(el("div",{class:"empty",text:"Para ver meses, volvé a auditar el sitio con la versión nueva (pide hasta 16 meses de historia)."}));
+      const rk=by("rank_dia").sort((a,b)=>a.clave<b.clave?-1:1);
+      if(rk.length>1){
+        const rkc=rk.filter(r=>r.clave>=win.from&&r.clave<=win.to),use=rkc.length>1?rkc:rk,cols=[["Top 3","clics",SD_COL[1]],["Posición 4–10","impresiones",SD_COL[0]],["Posición 11–20","posicion",SD_COL[2]||"#9a9ea8"]];
+        const stk=(rows)=>cols.map(([n,k,c])=>({name:n,color:c,vals:rows.map(r=>num(r[k])||0)}));
+        b.append(sec("Cantidad de consultas por posición, por día"+(rkc.length>1?"":" (últimos 90 días)"),sdBars(use.map(r=>r.clave),stk(use),null),sdLegend(cols.map(([n,k,c])=>[n,c])),
+          el("div",{class:"note",text:"Cuenta cuántas consultas distintas tuvieron ese día posición media en cada rango. Google entrega este cruce hasta 90 días hacia atrás en esta herramienta."})));
+        const mm=new Map();rk.forEach(r=>{const k=r.clave.slice(0,7),a=mm.get(k)||{n:0,v:[0,0,0]};a.n++;a.v[0]+=num(r.clics)||0;a.v[1]+=num(r.impresiones)||0;a.v[2]+=num(r.posicion)||0;mm.set(k,a);});
+        const mk2=[...mm.keys()].sort();
+        if(mk2.length>1)b.append(sec("Consultas por posición, promedio diario por mes",sdBars(mk2,cols.map(([n,k,c],ix)=>({name:n,color:c,vals:mk2.map(m=>{const a=mm.get(m);return Math.round(a.v[ix]/a.n);})})),null),sdLegend(cols.map(([n,k,c])=>[n,c]))));
+      }
+      else b.append(el("div",{class:"note",text:"Para ver cuántas consultas están en el Top 3, 4–10 y 11–20 por día, volvé a auditar el sitio con Search Console conectado."}));
       const dn=["Domingo","Lunes","Martes","Miércoles","Jueves","Viernes","Sábado"],wc=Array(7).fill(0),wi=Array(7).fill(0);
       (cur.length?cur:daily).forEach(r=>{const d=new Date(r.clave+"T12:00:00").getDay();wc[d]+=num(r.clics)||0;wi[d]+=num(r.impresiones)||0;});
       if((cur.length?cur:daily).length>=7){const order=[1,2,3,4,5,6,0],mc=Math.max(1,...wc),mi=Math.max(1,...wi);
@@ -1024,6 +1055,7 @@ function searchDash(wb){
       if(ms.length>1&&top.length)b.append(sec("Clics por mes de los 5 países principales",sdBars(ms,top.map((c,ix)=>({name:countryName(c),color:SD_COL[ix],vals:ms.map(m=>{const r=CM.find(x=>x.clave===m+"|"+c);return r?num(r.clics)||0:0;})})),null),
         sdLegend(top.map((c,ix)=>[countryName(c),SD_COL[ix]]))));
       if(rows.length){const mx=Math.max(1,...rows.map(r=>r.c));
+        const tm=rows.slice(0,24);b.append(sec("Clics por país (tamaño = clics)",sdTreemap(tm.map((r,ix)=>({n:countryName(r.k),v:r.c,c:SD_COL[ix%SD_COL.length]})),760,300)));
         b.append(sec("Rendimiento por país",dataTable(["País","Clics","Δ","Impr.","Δ","CTR","Pos.","Δ pos."],rows.map(r=>el("tr",{},el("td",{text:countryName(r.k)}),
           el("td",{class:"num",style:heat(r.c,mx),text:fmt(r.c)}),el("td",{class:"num"},sdDelta(r.pc?sdPct(r.c,r.pc):null)),el("td",{class:"num",text:fmt(r.i)}),el("td",{class:"num"},sdDelta(r.pi?sdPct(r.i,r.pi):null)),
           el("td",{class:"num",text:fmt(r.ctr*100,1)+"%"}),el("td",{class:"num",text:fmt(r.pos,1)}),el("td",{class:"num"},sdDelta(r.ppos?r.ppos-r.pos:null,{unit:"",d:1})))),1)));}

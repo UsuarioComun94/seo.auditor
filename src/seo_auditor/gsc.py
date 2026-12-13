@@ -76,8 +76,40 @@ def fetch(svc, prop: str, today: date | None = None) -> dict:
             "countries_prev": _optional(svc, prop, "country", ps, pe, 15),
             "ranges": _ranges(svc, prop, end, hist_start),
             # IA generativa de Google (AI Overviews y AI Mode): clics, impresiones y CTR; sin posición ni consulta.
+            "rank_days": _rank_bands(svc, prop, max(hist_start, (end - timedelta(days=RANK_DAYS - 1)).isoformat()), e),
             "ai_dates": _optional(svc, prop, "date", max(hist_start, AI_FIRST_DAY), e, HISTORY_DAYS + 5, AI_SCOPE),
             "ai_pages": _optional(svc, prop, "page", max(s, AI_FIRST_DAY), e, 200, AI_SCOPE)}
+
+
+RANK_DAYS = 90                    # ventana de la evolución de consultas por banda de posición
+RANK_PAGES = 4                    # páginas de 25.000 filas (fecha x consulta) como máximo
+
+
+def _rank_bands(svc, prop: str, start: str, end: str) -> list[dict]:
+    """Por día: cuántas consultas estuvieron en el Top 3, en 4–10 y en 11–20. Opcional: si falla, sin datos."""
+    per: dict[str, list[int]] = {}
+    for n in range(RANK_PAGES):
+        body = {"startDate": start, "endDate": end, "dimensions": ["date", "query"], "rowLimit": 25000,
+                "startRow": n * 25000, "dataState": "final"}
+        try:
+            rows = svc.searchanalytics().query(siteUrl=prop, body=body).execute().get("rows", [])
+        except Exception:  # noqa: BLE001
+            break
+        for r in rows:
+            k = r.get("keys", [])
+            if len(k) != 2:
+                continue
+            pos = r.get("position", 0.0)
+            b = per.setdefault(k[0], [0, 0, 0])
+            if 0 < pos < 4:
+                b[0] += 1
+            elif 4 <= pos < 11:
+                b[1] += 1
+            elif 11 <= pos < 21:
+                b[2] += 1
+        if len(rows) < 25000:
+            break
+    return [{"key": d, "top3": v[0], "top10": v[1], "top20": v[2]} for d, v in sorted(per.items())]
 
 
 AI_FIRST_DAY = "2026-05-18"       # desde cuándo Google entrega datos de IA generativa
