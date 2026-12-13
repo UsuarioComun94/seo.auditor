@@ -63,6 +63,16 @@ body.sdmode header.top h1,body.sdmode .status{color:#eceef1}
 .sddates{margin-top:12px}
 .sdsec{background:var(--surface);border-radius:22px;padding:18px 20px;margin-top:20px}
 .sdsec h3{font-size:16px;font-weight:400;margin:0 0 12px;color:#f1f2f4}
+.prio-row{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0}
+.prio-chip{display:flex;flex-direction:column;align-items:flex-start;gap:2px;border:1px solid var(--line);border-left:4px solid var(--pc);background:var(--surface);color:var(--text);padding:8px 14px;border-radius:10px;min-width:150px;text-align:left}
+.prio-chip b{font-size:15px}.prio-chip span{font-size:22px;font-weight:700}.prio-chip small{color:var(--muted);font-size:11.5px}
+.prio-chip[aria-pressed="true"]{background:var(--surface2);outline:2px solid var(--pc)}
+.acts .sdfilt{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:10px}.acts .sdfilt label{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--muted)}
+.agroup{margin:22px 0 8px}
+.acard{border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:12px 16px;margin-bottom:10px}
+.acard summary{cursor:pointer;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.pbadge{color:#fff;font-weight:700;border-radius:6px;padding:2px 9px;font-size:12.5px}.atitle{font-weight:600;flex:1;min-width:220px}.aclk{color:var(--muted);font-size:12.5px}
+.af{display:flex;flex-direction:column;gap:2px;margin-top:10px}.af b{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.03em}.aurls{white-space:pre-line;word-break:break-all;font-size:12.5px}
 .sdgrid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:20px}
 .sdgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:20px}
 .sdgrid>.sdsec{margin-top:20px}
@@ -448,10 +458,11 @@ function renderSite(){
     m.append(card("",el("h2",{text:"Todavía no se auditó "+S.current}),
       el("div",{class:"empty",text:"Tocá «Auditar» para rastrearlo por primera vez."})));return;}
   const wb=siteData(S.current),st=S.sites[S.current];
-  const seg=el("div",{class:"seg",role:"tablist"},...[["audit","Auditoría del sitio"],["busqueda","Búsqueda en Google"]].map(([k,l])=>
+  const seg=el("div",{class:"seg",role:"tablist"},...[["audit","Auditoría del sitio"],["busqueda","Búsqueda en Google"],["acciones","Acciones"]].map(([k,l])=>
     el("button",{type:"button",role:"tab",class:"segb","aria-selected":String((S.view||"audit")===k),text:l,onclick:()=>{S.view=k;renderSite();}})));
   document.body.classList.toggle("sdmode",S.view==="busqueda");
   if(S.view==="busqueda"){m.append(seg,searchDash(wb));return;}
+  if(S.view==="acciones"){m.append(seg,actionsView(wb));return;}
   m.append(seg);
   const hist=wb&&wb.Historico?wb.Historico.rows:[];
   const prev=hist.length>1?hist[hist.length-2]:null;
@@ -855,6 +866,41 @@ function sdBubbles(rows){
   rows.forEach(r=>{const c=sv("circle",{cx:X(r.i),cy:Y(r.c),r:5+Math.min(14,r.ctr*100),fill:"var(--accent)","fill-opacity":.55,stroke:"var(--accent)",tabindex:0});
     tipOn(c,sdShort(r.k)+" — "+fmt(r.c)+" clics · "+fmt(r.i)+" impr. · CTR "+fmt(r.ctr*100,1)+"%");s.append(c);});
   return s;
+}
+const PRIO_INFO={P0:["P0","Urgente: se pierde tráfico o hay riesgo. 24-48 h.","#e5484d"],P1:["P1","Alto impacto probable. Esta semana.","#f0883e"],
+  P2:["P2","Mejora respaldada por datos. Este mes.","#d6a50c"],P3:["P3","Higiene o mejora menor.","#5b8def"]};
+function actionsView(wb){
+  const root=el("div",{class:"acts"}),A=(wb&&wb["Acciones"]&&wb["Acciones"].rows)||[],C=(wb&&wb["Cambios"]&&wb["Cambios"].rows)||[];
+  const f=S.af=S.af||{p:"",pl:"",q:""};
+  if(!A.length&&!C.length){root.append(card("",el("h2",{text:"Acciones"}),el("div",{class:"empty",text:"Todavía no hay acciones: volvé a auditar el sitio con esta versión. Se arman cruzando lo que encuentra el rastreo con Search Console, PageSpeed e indexación."})));return root;}
+  const body=el("div"),bar=el("div",{class:"sdfilt"});
+  const sel=(k,label,opts)=>el("label",{},label,el("select",{"aria-label":label,onchange:e=>{f[k]=e.target.value;paint();}},...opts.map(([v,t])=>el("option",{value:v,text:t,selected:f[k]===v}))));
+  const plats=[...new Set(A.map(a=>a.plataforma))].sort();
+  bar.append(sel("p","Prioridad",[["","Todas"],...["P0","P1","P2","P3"].map(p=>[p,p+" · "+PRIO_INFO[p][1]])]),sel("pl","Plataforma",[["","Todas"],...plats.map(p=>[p,p])]),
+    el("label",{},"Buscar",el("input",{type:"search",placeholder:"Texto en título, evidencia o URL","aria-label":"Buscar acción",value:f.q,oninput:e=>{f.q=e.target.value.trim();paint();}})));
+  const cnt=p=>A.filter(a=>a.prioridad===p).length;
+  const chips=el("div",{class:"prio-row"},...["P0","P1","P2","P3"].map(p=>el("button",{type:"button",class:"prio-chip","aria-pressed":String(f.p===p),style:"--pc:"+PRIO_INFO[p][2],
+    onclick:()=>{f.p=f.p===p?"":p;paint();}},el("b",{text:p}),el("span",{text:String(cnt(p))}),el("small",{text:PRIO_INFO[p][1]}))));
+  const field=(l,v)=>v?el("div",{class:"af"},el("b",{text:l}),el("span",{text:v})):"";
+  const cert={hecho:"Hecho",inferencia:"Inferencia","opinión":"Opinión"};
+  function paint(){
+    const t=f.q.toLowerCase(),rows=A.filter(a=>(!f.p||a.prioridad===f.p)&&(!f.pl||a.plataforma===f.pl)&&(!t||[a.titulo,a.evidencia,a.urls].join(" ").toLowerCase().includes(t)));
+    body.replaceChildren();
+    const groups=[...new Set(rows.map(a=>a.plataforma))].sort();
+    if(C.length&&!f.p&&!f.pl&&!t)body.append(el("div",{class:"acard"},el("h3",{text:"Qué cambió contra el período anterior"}),
+      dataTable(["Métrica","Ahora","Antes","Variación","Causa probable (inferencia)"],C.map(c=>el("tr",{},el("td",{text:c.metrica}),el("td",{class:"num",text:String(c.actual)}),el("td",{class:"num",text:String(c.anterior)}),
+        el("td",{class:"num "+(c.direccion==="sube"?"up":"down"),text:c.variacion}),el("td",{text:c.causa_probable}))),9)));
+    if(!rows.length)body.append(el("div",{class:"empty",text:"Ninguna acción coincide con el filtro."}));
+    groups.forEach(g=>{body.append(el("h3",{class:"agroup",text:g+" ("+rows.filter(a=>a.plataforma===g).length+")"}));
+      rows.filter(a=>a.plataforma===g).forEach(a=>{const d=el("details",{class:"acard"});if(a.prioridad==="P0")d.open=true;
+        d.append(el("summary",{},el("span",{class:"pbadge",style:"background:"+PRIO_INFO[a.prioridad][2],text:a.prioridad}),el("span",{class:"atitle",text:a.titulo}),
+          a.clics_en_juego?el("span",{class:"aclk",text:"~"+a.clics_en_juego+" clics en juego"}):el("span")),
+          field("Evidencia (cruce de métricas)",a.evidencia),field("Hipótesis · "+(cert[a.certeza]||a.certeza),a.hipotesis),field("Qué hacer",a.accion),field("Cómo medir",a.medir),field("Qué decidir",a.decision),
+          a.urls?el("div",{class:"af"},el("b",{text:"URLs"}),el("span",{class:"aurls",text:a.urls.split(" | ").join("\n")})):"");
+        body.append(d);});});
+  }
+  root.append(el("h2",{text:"Acciones a tomar"}),el("div",{class:"note",text:"Cada acción cruza más de una métrica. «Hecho» se comprueba en los datos; «Inferencia» es lo más probable pero no está confirmado; «Opinión» es criterio profesional."}),chips,bar,body);
+  paint();return root;
 }
 function searchDash(wb){
   const root=el("div",{class:"sd"});

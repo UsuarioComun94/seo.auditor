@@ -152,6 +152,9 @@ class Crawler:
         rec.response_ms = res.elapsed_ms
         rec.content_type = res.headers.get("content-type", "")
         rec.x_robots_tag = res.headers.get("x-robots-tag", "")
+        rec.content_encoding = res.headers.get("content-encoding", "").lower()
+        rec.hsts = "strict-transport-security" in res.headers
+        rec.html_bytes = len(res.text.encode("utf-8", "ignore")) if res.text else 0
         if 300 <= res.status < 400 and res.headers.get("location"):
             target = resolve(url, res.headers["location"])
             if target:
@@ -203,6 +206,7 @@ class Crawler:
             for attr in ("lang", "has_viewport", "script_flags", "js_redirects", "js_referrer_redirect",
                          "hidden_iframes", "affiliate_no_rel", "cjk_ratio", "spam_words", "subheading_count", "visible_iframes", "heading_levels"):
                 setattr(rec, attr, getattr(parsed, attr))
+            rec.has_og = parsed.og_title and parsed.og_image
             if parsed.refresh_url:
                 rec.redirect_to, rec.redirect_kind = parsed.refresh_url, "meta"
         return rec
@@ -220,6 +224,8 @@ class Crawler:
             # si se respetara, la auditoría no vería nada y daría un puntaje engañoso. Solo en sitios propios o autorizados.
             respect = False
             r.notes.append("robots.txt bloquea todo el sitio a todos los bots; se rastreó igual porque es un sitio propio o autorizado")
+        if self.cfg.mode in ("own", "client") and self.scope.origin.startswith("https://"):
+            r.cert_days = cert_days_left(urlsplit(self.scope.origin).hostname or "")
         sitemap_urls = self._read_sitemaps()
         r.sitemap_urls = sitemap_urls
         sitemap_set = set(sitemap_urls)
@@ -356,3 +362,20 @@ class Crawler:
                 continue
             res = self.fetcher.get(link, read_body=False)
             r.external[link] = res.status
+
+
+def cert_days_left(host: str, port: int = 443, timeout: float = 6.0) -> int | None:
+    """Días hasta el vencimiento del certificado HTTPS (negativo = vencido). None si no se pudo medir."""
+    import socket
+    import ssl
+    import time
+    try:
+        ctx = ssl.create_default_context()
+        with socket.create_connection((host, port), timeout=timeout) as raw:
+            with ctx.wrap_socket(raw, server_hostname=host) as tls:
+                exp = ssl.cert_time_to_seconds(tls.getpeercert()["notAfter"])
+        return int((exp - time.time()) // 86400)
+    except ssl.SSLCertVerificationError:
+        return -1       # el certificado no valida (vencido, autofirmado o de otro dominio)
+    except Exception:  # noqa: BLE001 - dato opcional
+        return None

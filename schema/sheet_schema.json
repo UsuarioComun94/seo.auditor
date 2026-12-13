@@ -1,6 +1,6 @@
 {
-  "version": 8,
-  "notes": "Contrato de la planilla de Google Sheets. write_mode: append acumula una fila por corrida; replace muestra solo la última corrida (más los issues resueltos, una sola vez); manual la mantiene la persona. Las columnas y pestañas nuevas se agregaron AL FINAL para no mover las existentes. La pestaña Crawl guarda la última corrida completa hasta crawl_row_cap URLs: es la copia del crudo dentro de Drive. La sección panel define la planilla maestra (solo del administrador). v6: la pestaña Riesgo suma que_hacer y completa referencia_politica; las reglas nuevas de compromiso del sitio (ATK), zona gris (GRY) y buenas prácticas (WHT, TECH-012, solo own/client) no afectan puntaje_comparable. v7: pestaña nueva «Palabras clave» (intención de consultas y páginas, oportunidades, canibalización); Search Console suma la consulta+página. v8: pestaña nueva «Indexación» (estado de indexación por URL según Google); Search Console suma las filas ia_fecha e ia_pagina (IA generativa de Google). v9 (sin cambio de pestañas): Search Console suma filas rank_dia (por día: clics=consultas en Top 3, impresiones=en 4–10, posicion=en 11–20).",
+  "version": 9,
+  "notes": "Contrato de la planilla de Google Sheets. write_mode: append acumula una fila por corrida; replace muestra solo la última corrida (más los issues resueltos, una sola vez); manual la mantiene la persona. Las columnas y pestañas nuevas se agregaron AL FINAL para no mover las existentes. La pestaña Crawl guarda la última corrida completa hasta crawl_row_cap URLs: es la copia del crudo dentro de Drive. La sección panel define la planilla maestra (solo del administrador). v6: la pestaña Riesgo suma que_hacer y completa referencia_politica; las reglas nuevas de compromiso del sitio (ATK), zona gris (GRY) y buenas prácticas (WHT, TECH-012, solo own/client) no afectan puntaje_comparable. v7: pestaña nueva «Palabras clave» (intención de consultas y páginas, oportunidades, canibalización); Search Console suma la consulta+página. v8: pestaña nueva «Indexación» (estado de indexación por URL según Google); Search Console suma las filas ia_fecha e ia_pagina (IA generativa de Google). v9 (sin cambio de pestañas): Search Console suma filas rank_dia (por día: clics=consultas en Top 3, impresiones=en 4–10, posicion=en 11–20). v9: pestañas nuevas «Acciones» (P0 a P3 por plataforma, con cruce de métricas) y «Cambios» (período contra período con causa probable).",
   "tabs": [
     {
       "name": "Config",
@@ -174,6 +174,40 @@
         "robots",
         "indexacion",
         "captura"
+      ]
+    },
+    {
+      "name": "Acciones",
+      "write_mode": "replace",
+      "purpose": "Acciones priorizadas P0 a P3 por plataforma (SEO, GEO y, cuando haya conectores, pauta), con la evidencia del cruce de métricas, la hipótesis, cómo medir y qué decidir. Se reescribe en cada corrida.",
+      "columns": [
+        "prioridad",
+        "plataforma",
+        "titulo",
+        "evidencia",
+        "hipotesis",
+        "certeza",
+        "accion",
+        "medir",
+        "decision",
+        "urls",
+        "clics_en_juego",
+        "id"
+      ]
+    },
+    {
+      "name": "Cambios",
+      "write_mode": "replace",
+      "purpose": "Variación de las métricas contra el período anterior del mismo largo, con la causa probable (inferencia). Se reescribe en cada corrida.",
+      "columns": [
+        "metrica",
+        "actual",
+        "anterior",
+        "variacion",
+        "direccion",
+        "causa_probable",
+        "certeza",
+        "evidencia"
       ]
     },
     {

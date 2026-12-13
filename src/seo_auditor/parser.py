@@ -70,6 +70,8 @@ class ParsedPage:
     # Señales de compromiso del sitio y buenas prácticas
     lang: str = ""
     has_viewport: bool = False
+    og_title: bool = False
+    og_image: bool = False
     script_flags: list = field(default_factory=list)       # patrones de ofuscación en scripts en línea
     js_redirects: list = field(default_factory=list)       # redirecciones JS a URLs absolutas
     js_referrer_redirect: bool = False                     # redirección que depende de document.referrer + buscador
@@ -135,6 +137,10 @@ class _Extractor(HTMLParser):
                 out.meta_description = a.get("content", "")
             elif name == "viewport":
                 out.has_viewport = True
+            elif a.get("property", "").lower() == "og:title" and a.get("content", "").strip():
+                out.og_title = True
+            elif a.get("property", "").lower() == "og:image" and a.get("content", "").strip():
+                out.og_image = True
             elif name == "robots":
                 out.meta_robots = (out.meta_robots + " " + a.get("content", "")).strip()
             elif a.get("http-equiv", "").lower() == "refresh":

@@ -1,6 +1,6 @@
 # Roadmap secundario: conectores de pauta, métricas SEO/GEO avanzadas y apartado «Acciones»
 
-Fecha de la revisión: 2026-12-13. Estado: **solo análisis y plan; nada de esto está construido todavía**.
+Fecha de la revisión: 2026-12-13. Estado: **etapas B y E hechas (v0.9.0); conectores de pauta, GA4 y acciones de pauta pendientes**. Ver la tabla de etapas al final.
 Cada etapa se cierra con tests, prueba en navegador con servidores simulados y release, igual que el roadmap principal.
 
 ## 1. Verificación de los conectores que existen hoy
@@ -88,10 +88,10 @@ Las acciones de pauta no se proponen si no hay seguimiento de conversiones valid
 | A1 | Base común de conectores de pauta (credenciales locales, prueba de conexión en «Conexiones», límites, errores) + **ChatGPT Ads** y **Meta Ads** (por token pegado) | Nada | Pendiente |
 | A2 | **TikTok Ads** y **Google Ads** (guía de alta de la app y OAuth) | Verificar documentación oficial de ambos | Pendiente |
 | A3 | **LinkedIn Ads** | Aprobación del programa de LinkedIn (del usuario) | Pendiente |
-| B | Métricas SEO nuevas de crawl y cabeceras (tabla de la sección 3, prioridad alta y media) | Nada | Pendiente |
+| B | Métricas SEO nuevas de crawl y cabeceras | Nada | **Hecha en v0.9.0**: ONP-013 a 016, TECH-013 a 018 (contenido flaco, casi duplicado, Open Graph, texto ancla genérico, profundidad, compresión, peso, HSTS, vencimiento del certificado, sitemap en robots.txt). Falta: sintaxis de robots.txt, `lastmod`, www y barra final, hreflang completo, relevancia título–consulta |
 | C | Métricas GEO nuevas de crawl (respuesta directa, entidad) + planilla de muestreo | Nada | Pendiente |
 | D | GA4 (sesiones, conversiones y visitas desde IA) | Acceso de lectura del usuario | Pendiente |
-| E | Motor de acciones por cruce de métricas + pestaña «Acciones» (SEO y GEO primero; pauta cuando haya datos) | B, C | Pendiente |
+| E | Motor de acciones por cruce de métricas + pestañas «Acciones» y «Cambios» (SEO y GEO primero; pauta cuando haya datos) | B, C | **Hecha en v0.9.0** para SEO y GEO: prioridades P0 a P3, cambio contra el período anterior con causa probable (inferencia) |
 | F | Acciones de pauta por plataforma + informe PDF de acciones | A, D, E | Pendiente |
 
 Lo que sale de las etapas A–D solo se prueba con servidores simulados hasta que el usuario conecte cuentas reales. Esa prueba real es una tarea suya y va a `docs/PENDIENTES.md`.

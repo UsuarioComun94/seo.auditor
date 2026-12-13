@@ -111,3 +111,39 @@ def test_pick_inspection_urls_prefers_traffic_and_sitemap():
     r = CrawlResult(name="x", domain=BASE, mode="own", pages={p.url: p for p in [_page("a"), _page("b"), _page("c", in_sitemap=False)]})
     r.gsc = {"pages": [{"key": BASE + "b", "impressions": 50}, {"key": BASE + "a", "impressions": 5}]}
     assert pick_inspection_urls(r) == [BASE + "b", BASE + "a"]
+
+
+def test_thin_og_generic_anchors_depth_weight_compression():
+    words = frozenset(f"w{n}" for n in range(200))
+    anchors = [(BASE + "x", "Leer más", False)] * 3
+    got = _run([_page("thin", main_word_count=40, has_og=True), _page("ok", main_word_count=400, has_og=True, main_words=words),
+                _page("noog", main_word_count=400), _page("anc", main_word_count=400, has_og=True, anchors=anchors),
+                _page("deep", main_word_count=400, has_og=True, depth=4),
+                _page("big", main_word_count=400, has_og=True, html_bytes=40000), _page("huge", main_word_count=400, has_og=True, html_bytes=1_200_000, content_encoding="gzip"),
+                _page("gz", main_word_count=400, has_og=True, html_bytes=40000, content_encoding="br")])
+    assert ("ONP-013", BASE + "thin") in got and ("ONP-013", BASE + "ok") not in got
+    assert ("ONP-015", BASE + "noog") in got and ("ONP-015", BASE + "ok") not in got
+    assert ("ONP-016", BASE + "anc") in got
+    assert ("TECH-013", BASE + "deep") in got and ("TECH-013", BASE + "ok") not in got
+    assert ("TECH-014", BASE + "big") in got and ("TECH-014", BASE + "gz") not in got
+    assert ("TECH-015", BASE + "huge") in got
+
+
+def test_near_duplicate_content_pairs():
+    a = frozenset(f"w{n}" for n in range(300))
+    b = frozenset(list(a)[:290] + ["x1", "x2"])            # ~97% igual
+    c = frozenset(f"z{n}" for n in range(300))
+    got = _run([_page("a", main_words=a, main_word_count=300, has_og=True), _page("b", main_words=b, main_word_count=292, has_og=True),
+                _page("c", main_words=c, main_word_count=300, has_og=True)])
+    assert ("ONP-014", BASE + "b") in got and not any(r == "ONP-014" and u in (BASE + "a", BASE + "c") for r, u in got)
+
+
+def test_site_level_https_hsts_cert_and_robots_sitemap():
+    home = _page("", has_og=True, main_word_count=400)
+    got = _run([home], cert_days=5, robots_status=200, robots_text="User-agent: *\nDisallow:\n", robots_url=BASE + "robots.txt")
+    assert ("TECH-017", BASE) in got and ("TECH-016", BASE) in got and ("TECH-018", BASE + "robots.txt") in got
+    ok = _page("", has_og=True, main_word_count=400, hsts=True)
+    got = _run([ok], cert_days=90, robots_status=200, robots_text="Sitemap: https://x.com/s.xml\n", robots_url=BASE + "robots.txt")
+    assert not any(r in ("TECH-016", "TECH-017", "TECH-018") for r, _ in got)
+    assert ("TECH-017", BASE) in _run([ok], cert_days=-1)
+    assert not any(r == "TECH-017" for r, _ in _run([ok], cert_days=None))

@@ -105,3 +105,14 @@ consulta o una página en una tabla la usa como filtro.
 filtradas pero el gráfico diario y los meses no se filtran. No hay filtro por dispositivo o país; Google conserva unos 16 meses. Las consultas anónimas no se entregan, así que la suma de consultas puede ser menor que
 el total de clics. Para ver los datos nuevos en un sitio ya auditado hay que volver a auditarlo con esta versión (pide más
 datos a Google; si alguno falla, el resto sigue andando).
+
+## Acciones y cambios (v0.9.0)
+
+La vista **Acciones** (junto a «Auditoría del sitio» y «Búsqueda en Google») reúne:
+
+- **Qué cambió contra el período anterior** (los 28 días anteriores, o el de la corrida anterior para problemas técnicos): clics, impresiones, CTR, posición, marca contra sin marca, IA de Google y países. Cada cambio trae una **causa probable que es una inferencia**, no una comprobación.
+- **Acciones agrupadas por plataforma** (hoy SEO y GEO; Meta, Google, TikTok, LinkedIn y ChatGPT cuando estén los conectores) con prioridad **P0** (24-48 h: se pierde tráfico, hay riesgo o una caída fuerte de clics), **P1** (esta semana), **P2** (este mes) y **P3** (higiene).
+- Cada acción muestra la **evidencia cruzada** (por ejemplo, impresiones y CTR de Search Console con el largo del título del rastreo y la consulta principal), la hipótesis marcada como hecho, inferencia u opinión, qué hacer, cómo medirlo y qué decidir según el resultado.
+- Los problemas que no tienen un cruce propio se convierten igual en una acción por regla; su prioridad sube un nivel si las URLs afectadas concentran el 20% o más de los clics.
+
+Los mismos datos se guardan en las pestañas «Acciones» y «Cambios» de la planilla.

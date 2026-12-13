@@ -146,6 +146,13 @@ def build_tabs(result: CrawlResult, issues: list[Issue], run_id: str, csv_link: 
         tabs["Search Console"] = gsc_rows(result, cols["Search Console"])
     if "Indexación" in cols and result.gsc_status == "ok" and result.gsc.get("inspection"):
         tabs["Indexación"] = indexacion_rows(result, cols["Indexación"])
+    if "Acciones" in cols or "Cambios" in cols:
+        from . import actions as _act
+        changes = _act.period_changes(result, previous, issues)
+        if "Cambios" in cols:
+            tabs["Cambios"] = _act.change_rows(changes, cols["Cambios"])
+        if "Acciones" in cols:
+            tabs["Acciones"] = _act.action_rows(_act.build_actions(result, issues, previous, changes), cols["Acciones"])
     if "Palabras clave" in cols and result.gsc_status != "no_disponible":
         from . import keywords
         tabs["Palabras clave"] = keywords.tab_rows(result, cols["Palabras clave"])

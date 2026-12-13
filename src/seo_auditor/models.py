@@ -46,6 +46,10 @@ class PageRecord:
     spam_words: list = field(default_factory=list)
     subheading_count: int = 0            # H2 + H3
     heading_levels: list = field(default_factory=list)  # H1..H6 en orden
+    html_bytes: int = 0                  # tamaño del HTML descargado (ya descomprimido)
+    content_encoding: str = ""           # gzip, br, zstd… (vacío = sin compresión)
+    hsts: bool = False                   # respondió Strict-Transport-Security
+    has_og: bool = False                 # og:title y og:image presentes
     raw_word_count: int = 0              # palabras del HTML sin ejecutar JavaScript (solo si se renderizó)
     rendered_only: bool = False          # el texto principal solo existe tras ejecutar JavaScript
     # Comparación con el user-agent de Googlebot (solo own/client con compare_googlebot_ua)
@@ -88,6 +92,7 @@ class CrawlResult:
     blocked_links: dict[str, set[str]] = field(default_factory=dict)  # url bloqueada -> páginas que la enlazan
     external: dict[str, int] = field(default_factory=dict)            # url externa -> status (0 = no responde)
     truncated: bool = False
+    cert_days: int | None = None         # días hasta que vence el certificado HTTPS (None = no se midió)
     platform: str = ""                   # "" = no detectada
     notes: list[str] = field(default_factory=list)
     # Fase 4. status: "" = no se intentó | ok | parcial | no_disponible

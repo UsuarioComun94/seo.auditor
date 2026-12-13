@@ -46,6 +46,16 @@ RECOMMENDATIONS = {
     "PERF-006": "Todavía no es malo, pero falta para estar en verde: optimizar la imagen principal (LCP), reservar espacio a imágenes y anuncios (CLS) y reducir JavaScript que bloquea (INP).",
     "GSC-004": "Mirar el motivo en Search Console (inspección de URL): si es contenido delgado o repetido, ampliarlo o fusionarlo; si es poco enlazado, sumar enlaces internos; si no debe indexarse, sacarlo del sitemap.",
     "GSC-005": "Google considera principal a otra URL: unificar el canonical, las redirecciones y los enlaces internos hacia la versión que querés posicionar, o consolidar el contenido duplicado.",
+    "ONP-013": "Ampliar la página con contenido útil propio (qué es, para quién, precios o condiciones, preguntas frecuentes) o, si no tiene razón de existir, fusionarla con otra o sacarla del índice.",
+    "ONP-014": "Diferenciar el texto de cada página (cada una responde una búsqueda distinta) o dejar una sola y redirigir la otra con 301.",
+    "ONP-015": "Agregar las etiquetas og:title y og:image (y og:description) en la plantilla; la mayoría de los plugins de SEO lo hacen con un clic.",
+    "ONP-016": "Reemplazar «leer más» o «aquí» por el nombre de la página de destino, por ejemplo «ver planes de portabilidad».",
+    "TECH-013": "Enlazar la página desde la portada, el menú o páginas relacionadas para dejarla a 3 clics o menos.",
+    "TECH-014": "Activar compresión gzip o brotli en el servidor, CDN o plugin de caché.",
+    "TECH-015": "Reducir el HTML: sacar CSS y JavaScript en línea, paginar listados enormes, quitar datos repetidos.",
+    "TECH-016": "Agregar la cabecera Strict-Transport-Security en el servidor o CDN, una vez confirmado que todo el sitio funciona por HTTPS.",
+    "TECH-017": "Renovar el certificado ya (en la mayoría de los hostings es un botón) y activar la renovación automática.",
+    "TECH-018": "Agregar una línea «Sitemap: https://tu-dominio/sitemap.xml» al final de robots.txt.",
     "ONP-006": "Agregar un atributo alt descriptivo (o alt vacío si la imagen es decorativa).",
 }
 
@@ -109,6 +119,13 @@ def _is_error(rec: PageRecord) -> bool:
 
 
 TITLE_MAX, TITLE_MIN, DESC_MAX, DESC_MIN, IMG_NODIM_MIN = 65, 15, 175, 50, 3
+THIN_WORDS = 150
+DUP_JACCARD, DUP_MIN_WORDS, DUP_MAX_PAGES = 0.9, 100, 400
+DEEP_CLICKS = 4
+NOCOMPRESS_BYTES, HEAVY_HTML_BYTES = 30000, 1_000_000
+CERT_WARN_DAYS = 21
+GENERIC_ANCHORS = {"aqui", "aca", "click aqui", "clic aqui", "haz click aqui", "haga clic aqui", "leer mas", "ver mas", "mas info",
+                   "mas informacion", "saber mas", "conoce mas", "read more", "click here", "here", "learn more", "more", "link"}
 LCP_OK, CLS_OK, INP_OK = 2500, 0.1, 200      # umbral entre «bueno» y «mejorable» (web.dev)
 
 
@@ -311,10 +328,44 @@ def run_checks(result: CrawlResult, rules: dict[str, Rule], scope: Scope | None 
                 em.add("ONP-012", p.url, f"{len(nodim)} imágenes sin width y height, por ejemplo {nodim[0][:80]}")
             for fields_msg in geo_schema_gaps(p.jsonld):
                 em.add("SCH-002", p.url, fields_msg, fields_msg)
+            if p.main_word_count < THIN_WORDS and not p.rendered_only:
+                em.add("ONP-013", p.url, f"{p.main_word_count} palabras de texto propio")
+            if not p.has_og and result.mode in ("own", "client"):
+                em.add("ONP-015", p.url, "falta og:title u og:image")
+            generic = [t for _, t, hidden in p.anchors if not hidden and keywords.fold(t).strip() in GENERIC_ANCHORS]
+            if len(generic) >= 3:
+                em.add("ONP-016", p.url, f"{len(generic)} enlaces con texto genérico, por ejemplo «{generic[0]}»")
+            if p.depth >= DEEP_CLICKS:
+                em.add("TECH-013", p.url, f"a {p.depth} clics de la portada")
+            if p.html_bytes > NOCOMPRESS_BYTES and not p.content_encoding and result.mode in ("own", "client"):
+                em.add("TECH-014", p.url, f"{p.html_bytes // 1024} KB sin compresión")
+            if p.html_bytes > HEAVY_HTML_BYTES:
+                em.add("TECH-015", p.url, f"HTML de {p.html_bytes / 1_000_000:.1f} MB")
             if not (p.meta_description or "").strip():
                 em.add("ONP-003", p.url, "sin meta description")
             if p.h1_count == 0:
                 em.add("ONP-004", p.url, "sin H1")
+
+    # Contenido casi duplicado: similitud de Jaccard entre los textos principales (tope de páginas para no explotar el tiempo).
+    cands = [p for p in pages.values() if p.indexable and not _is_alias(p, pages) and len(p.main_words) >= DUP_MIN_WORDS][:DUP_MAX_PAGES]
+    for ix, a in enumerate(cands):
+        for b in cands[ix + 1:]:
+            la, lb = len(a.main_words), len(b.main_words)
+            if min(la, lb) / max(la, lb) < DUP_JACCARD:
+                continue
+            inter = len(a.main_words & b.main_words)
+            if inter / (la + lb - inter) >= DUP_JACCARD:
+                em.add("ONP-014", b.url, f"texto casi igual (≥{int(DUP_JACCARD * 100)}%) al de {a.url}", a.url)
+
+    root = pages.get(Scope(result.domain).root) or next(iter(pages.values()), None)
+    if result.mode in ("own", "client"):
+        if result.cert_days is not None and result.cert_days < CERT_WARN_DAYS:
+            em.add("TECH-017", Scope(result.domain).root, "el certificado ya venció o no valida" if result.cert_days < 0
+                   else f"el certificado vence en {result.cert_days} días")
+        if root is not None and root.url.startswith("https://") and root.is_content_page and not root.hsts:
+            em.add("TECH-016", root.url, "la portada no envía Strict-Transport-Security")
+        if result.robots_status == 200 and "sitemap:" not in result.robots_text.lower():
+            em.add("TECH-018", result.robots_url, "robots.txt sin línea Sitemap")
 
     by_desc: dict[str, list[str]] = defaultdict(list)
     for p in pages.values():

@@ -609,3 +609,83 @@ rules:
     modes: [own, client]
     phase: 9
     description: "Búsqueda de compra o contratación que llega a una página informativa."
+  - id: ONP-013
+    name: thin_content
+    category: onpage
+    severity: low
+    hat: white
+    modes: [own, client, competitor]
+    phase: 1
+    description: "Página indexable con menos de 150 palabras de texto propio: Google tiene poco para entender de qué trata y para mostrarla."
+  - id: ONP-014
+    name: near_duplicate_content
+    category: onpage
+    severity: medium
+    hat: white
+    modes: [own, client, competitor]
+    phase: 1
+    description: "Dos páginas indexables comparten casi todo su texto (90% o más): compiten entre sí y Google puede elegir solo una."
+  - id: ONP-015
+    name: missing_open_graph
+    category: onpage
+    severity: low
+    hat: white
+    modes: [own, client]
+    phase: 1
+    description: "Sin og:title y og:image: al compartir el enlace en redes y mensajería la vista previa sale pobre o vacía."
+  - id: ONP-016
+    name: generic_anchor_text
+    category: onpage
+    severity: low
+    hat: white
+    modes: [own, client, competitor]
+    phase: 1
+    description: "Tres o más enlaces internos con texto genérico («aquí», «leer más», «click aquí»): no le dicen a Google ni a las personas a qué página llevan."
+  - id: TECH-013
+    name: deep_page
+    category: technical
+    severity: low
+    hat: white
+    modes: [own, client, competitor]
+    phase: 1
+    description: "Página indexable a 4 o más clics de la portada: se descubre tarde y recibe poca autoridad interna."
+  - id: TECH-014
+    name: no_compression
+    category: technical
+    severity: low
+    hat: white
+    modes: [own, client]
+    phase: 1
+    description: "HTML de más de 30 KB servido sin compresión (gzip, br o zstd): más lento de lo necesario."
+  - id: TECH-015
+    name: heavy_html
+    category: technical
+    severity: low
+    hat: white
+    modes: [own, client, competitor]
+    phase: 1
+    description: "HTML de más de 1 MB: tarda en descargarse y analizarse, y puede quedar truncado."
+  - id: TECH-016
+    name: missing_hsts
+    category: technical
+    severity: low
+    hat: white
+    modes: [own, client]
+    phase: 1
+    description: "El sitio HTTPS no envía Strict-Transport-Security: el navegador puede intentar HTTP primero."
+  - id: TECH-017
+    name: certificate_expiring
+    category: technical
+    severity: high
+    hat: white
+    modes: [own, client]
+    phase: 1
+    description: "El certificado HTTPS vence en menos de 21 días, ya venció o no valida: los navegadores van a bloquear el sitio."
+  - id: TECH-018
+    name: robots_without_sitemap
+    category: technical
+    severity: low
+    hat: white
+    modes: [own, client]
+    phase: 1
+    description: "robots.txt no declara dónde está el sitemap (línea Sitemap:)."
