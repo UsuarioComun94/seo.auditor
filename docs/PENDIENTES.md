@@ -18,4 +18,5 @@ Ante cualquier fallo, copiá el mensaje tal como aparece: con eso se corrige sin
 ## Para probar con datos reales (v0.8.0)
 
 - Auditar un sitio con Search Console conectado y revisar las pestañas «IA de Google» e «Indexación» del tablero. Si Google rechaza el permiso de inspección de URL, la auditoría sigue sin esos datos y avisa en el log.
+- Ver `docs/ROADMAP_ACCIONES.md` (conectores de pauta, métricas faltantes y apartado Acciones) y confirmar el plan.
 - Marcar `activo=FALSE` en la hoja Panel para exterra.com.ar (no resuelve el DNS y hace fallar la corrida programada).
