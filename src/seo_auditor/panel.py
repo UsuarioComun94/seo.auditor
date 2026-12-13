@@ -95,6 +95,8 @@ def parse_clients(header: list, rows: list[list], require_sheet: bool = True) ->
             "crawl": crawl,
             "sheets": {"spreadsheet_id": str(row.get("spreadsheet_id", "")).strip()},
             "search_console": str(row.get("search_console", "")).strip(),
+            "meta_ads": str(row.get("meta_ads", "")).strip(),
+            "chatgpt_ads": _truthy(row.get("chatgpt_ads", "")),
             # pagespeed: vacío = activado; FALSE/no/0 lo apaga
             "performance": {"pagespeed": str(row.get("pagespeed", "")).strip() == ""
                             or _truthy(row.get("pagespeed", ""))},

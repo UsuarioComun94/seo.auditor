@@ -183,6 +183,7 @@ def period_changes(result: CrawlResult, previous=None, issues: list[Issue] | Non
                         "variacion": f"{sum(now.values()) - sum(before.values()):+d}", "direccion": "sube",
                         "causa_probable": "crecieron: " + ", ".join(f"{r} (+{n})" for r, n in grown) + "; suele deberse a un cambio de plantilla, plugin o contenido nuevo sin revisar",
                         "certeza": "inferencia", "evidencia": "comparación contra la corrida anterior"})
+    out.extend(paid_changes(result))
     return out
 
 
@@ -426,6 +427,9 @@ def build_actions(result: CrawlResult, issues: list[Issue], previous=None, chang
                   "Escalón: buscar el cambio de esa fecha. Pendiente: analizar competidores y contenido.", [],
                   int(c["anterior"]) - int(c["actual"]) if str(c["anterior"]).isdigit() and str(c["actual"]).isdigit() else 0)
 
+    if result.ads:
+        paid_actions(result, issues, b)
+
     # Resto de los problemas: una acción por regla, priorizada por severidad y subida si afecta a páginas con tráfico
     for rule_id, items in by_rule.items():
         if rule_id in handled:
@@ -471,3 +475,141 @@ def action_rows(actions: list[dict], columns: list[str]) -> list[list]:
 
 def change_rows(changes: list[dict], columns: list[str]) -> list[list]:
     return [[c.get(k, "") for k in columns] for c in changes]
+
+
+# ---------------------------------------------------------------- pauta (Meta y ChatGPT Ads, solo lectura)
+PAUTA_COLUMNS = ["plataforma", "nivel", "id", "nombre", "periodo", "impresiones", "clics", "gasto", "moneda", "conversiones",
+                 "tipo_conversion", "valor_conversion", "ctr", "cpc", "cpa", "roas", "frecuencia", "desde", "hasta"]
+
+
+def _campaigns(rows: list[dict]) -> dict[str, dict]:
+    out: dict[str, list[dict]] = defaultdict(list)
+    for r in rows:
+        out[r["id"] or r["name"]].append(r)
+    return {k: {"name": v[0]["name"], "conv_type": v[0].get("conv_type", ""), **_ads().summarize(v)} for k, v in out.items()}
+
+
+def _ads():
+    from . import ads
+    return ads
+
+
+def pauta_rows(result: CrawlResult, columns: list[str]) -> list[list]:
+    out = []
+    for key, d in result.ads.items():
+        ccy = d.get("currency", "")
+        label = _ads().PLATFORM_LABEL[key]
+        for period, rows, a, z in (("actual", d["cur"], d["start"], d["end"]), ("anterior", d["prev"], d["prev_start"], d["prev_end"])):
+            ctype = next((r.get("conv_type") for r in rows if r.get("conv_type")), "")
+            tot = _ads().summarize(rows)
+            groups = [("cuenta", "", "Total", tot, ctype)] + [("campaña", k, c["name"], c, c["conv_type"]) for k, c in _campaigns(rows).items()]
+            for level, id_, name, m, ct in groups:
+                vals = {"plataforma": label, "nivel": level, "id": id_, "nombre": name, "periodo": period,
+                        "impresiones": int(m["impressions"]), "clics": int(m["clicks"]), "gasto": round(m["spend"], 2), "moneda": ccy,
+                        "conversiones": round(m["conversions"], 1), "tipo_conversion": ct, "valor_conversion": round(m["value"], 2),
+                        "ctr": round(m["ctr"], 4), "cpc": round(m["cpc"], 2), "cpa": round(m["cpa"], 2), "roas": round(m["roas"], 2),
+                        "frecuencia": round(m["frequency"], 2), "desde": a, "hasta": z}
+                out.append([vals.get(c, "") for c in columns])
+    return out
+
+
+def paid_changes(result: CrawlResult) -> list[dict]:
+    out = []
+    for key, d in result.ads.items():
+        label = _ads().PLATFORM_LABEL[key]
+        cur, prv = _ads().summarize(d["cur"]), _ads().summarize(d["prev"])
+        if max(cur["clicks"], prv["clicks"]) < 50:
+            continue
+
+        def add(metric, a, b, causa, evidence, fmt=lambda v: f"{v:,.2f}"):
+            v = _pct(a, b)
+            if v is None or abs(v) < CHANGE_THRESHOLD:
+                return
+            out.append({"metrica": f"{label} · {metric}", "actual": fmt(a), "anterior": fmt(b), "variacion": _fmt_pct(v),
+                        "direccion": "sube" if v > 0 else "baja", "causa_probable": causa, "certeza": "inferencia", "evidencia": evidence})
+        ccy = d.get("currency", "")
+        dsp, dcl = _pct(cur["spend"], prv["spend"]), _pct(cur["clicks"], prv["clicks"])
+        add("Gasto", cur["spend"], prv["spend"], "se movió el presupuesto o la entrega; comprobar si fue una decisión o un cambio de puja o de audiencia",
+            f"clics {_fmt_pct(dcl)}, moneda {ccy}")
+        add("CPC", cur["cpc"], prv["cpc"], "cambió el costo de cada clic: competencia en la subasta, relevancia del anuncio o saturación de la audiencia" if cur["cpc"] > prv["cpc"]
+            else "mejoró el costo por clic: mejor relevancia del anuncio o menos competencia", f"CTR {cur['ctr'] * 100:.2f}% vs {prv['ctr'] * 100:.2f}%")
+        if min(cur["conversions"], prv["conversions"]) >= 5:
+            if cur["cpa"] > prv["cpa"]:
+                fatigue = d["platform"] == "meta" and cur["frequency"] >= 3
+                cause = ("la frecuencia es alta (" + f"{cur['frequency']:.1f}" + "): fatiga de creatividad o audiencia saturada" if fatigue
+                         else "el CTR bajó: la creatividad rinde menos" if cur["ctr"] < prv["ctr"] * 0.85
+                         else "el CTR se mantiene y la conversión cayó: mirar la página de destino, el precio o el seguimiento")
+            else:
+                cause = "mejoró la eficiencia de conversión: identificar qué creatividad o audiencia lo explica antes de escalar"
+            add("CPA", cur["cpa"], prv["cpa"], cause, f"conversión por clic {cur['cvr'] * 100:.2f}% vs {prv['cvr'] * 100:.2f}%, frecuencia {cur['frequency']:.1f}")
+    return out
+
+
+def paid_actions(result: CrawlResult, issues: list[Issue], b: "_Builder", gsc_total_clicks: int = 0) -> None:
+    perf_alerts = sorted({i.rule_id for i in issues if i.rule_id.startswith("PERF-")})
+    for key, d in result.ads.items():
+        plat = _ads().PLATFORM_LABEL[key]
+        cur, prv = _ads().summarize(d["cur"]), _ads().summarize(d["prev"])
+        camps = _campaigns(d["cur"])
+        ccy = d.get("currency", "")
+        m = lambda v: f"{v:,.2f} {ccy}".strip()
+        ctype = next((c["conv_type"] for c in camps.values() if c["conv_type"]), "conversiones")
+        if cur["spend"] <= 0:
+            continue
+        # Sin conversiones registradas: primero la medición
+        if cur["conversions"] == 0 and cur["clicks"] >= 50:
+            b.add(f"X-PAID-{key}-001", "P0", plat, "Hay gasto y clics pero ninguna conversión registrada: validar la medición antes de tocar la pauta",
+                  f"gasto {m(cur['spend'])}, {int(cur['clicks'])} clics, 0 {ctype} en {d['start']} a {d['end']}",
+                  "Inferencia: lo más probable es que el seguimiento (Pixel o API de conversiones, o el evento elegido) no esté midiendo; también puede ser que la oferta o la página no convenzan. No se puede distinguir sin probar el evento.",
+                  "inferencia", "Probar el evento de conversión de punta a punta (compra o formulario de prueba) y comprobar que llegue a la plataforma, sin duplicarse. No pausar ni escalar hasta entonces.",
+                  "Conversiones registradas en la plataforma contra ventas o consultas reales del mismo período.",
+                  "Si el evento llega y sigue en cero: problema de oferta o de página de destino. Si no llega: corregir el seguimiento y esperar 7 días de datos.", [], 0)
+            continue
+        # Clics buenos y conversión pobre: cruce con velocidad y página
+        if cur["clicks"] >= 200 and cur["cvr"] < 0.01 and cur["conversions"] > 0:
+            speed = f" · el sitio tiene alertas de velocidad ({', '.join(perf_alerts)})" if perf_alerts else ""
+            b.add(f"X-PAID-{key}-002", "P1", plat, "Llegan clics pero casi nadie convierte",
+                  f"{int(cur['clicks'])} clics, conversión {cur['cvr'] * 100:.2f}%, CTR {cur['ctr'] * 100:.2f}%, CPA {m(cur['cpa'])}{speed}",
+                  "Inferencia: el anuncio atrae, la página o la oferta no cierran" + ("; la lentitud del sitio suma a la pérdida de visitas antes de que cargue." if perf_alerts else "."),
+                  "inferencia", ("Arreglar primero la velocidad (acciones de rendimiento) y después" if perf_alerts else "Revisar") +
+                  " la página de destino: mensaje igual al del anuncio, oferta y llamado a la acción visibles, formulario corto.",
+                  "Conversión por clic a 14 días contra la actual.", "Si sube sin cambiar el gasto: escalar de a 20%. Si no cambia: probar otra oferta o página antes de gastar más.", [], 0)
+        # CPA empeoró
+        if min(cur["conversions"], prv["conversions"]) >= 10 and prv["cpa"] and cur["cpa"] > prv["cpa"] * 1.3:
+            fatigue = key == "meta" and cur["frequency"] >= 3
+            b.add(f"X-PAID-{key}-003", "P1", plat, "El costo por resultado subió más de 30%",
+                  f"CPA {m(prv['cpa'])} → {m(cur['cpa'])}, CTR {prv['ctr'] * 100:.2f}% → {cur['ctr'] * 100:.2f}%, conversión {prv['cvr'] * 100:.2f}% → {cur['cvr'] * 100:.2f}%, frecuencia {cur['frequency']:.1f}",
+                  "Inferencia: " + ("frecuencia alta, creatividad o audiencia saturada." if fatigue else
+                                    "CTR en baja, la creatividad rinde menos." if cur["ctr"] < prv["ctr"] * 0.85 else
+                                    "el CTR se sostiene y la conversión cayó, el problema está después del clic."),
+                  "inferencia", "Renovar creatividades (nuevo gancho, no solo nueva imagen) y no tocar la puja ni el presupuesto a la vez." if fatigue or cur["ctr"] < prv["ctr"] * 0.85
+                  else "Revisar la página de destino, el precio y el seguimiento antes de cambiar la campaña.",
+                  "CPA a 7 y 14 días, una sola variable cambiada.", "Si vuelve al nivel anterior: replicar. Si no: pausar solo el conjunto con peor CPA después de 50 conversiones o 7 días.", [], 0)
+        # Escala sin retorno
+        if prv["spend"] and cur["spend"] > prv["spend"] * 1.5 and prv["conversions"] and cur["conversions"] < prv["conversions"] * 1.1:
+            b.add(f"X-PAID-{key}-004", "P1", plat, "Se aumentó el gasto y las conversiones casi no se movieron",
+                  f"gasto {m(prv['spend'])} → {m(cur['spend'])} ({_fmt_pct(_pct(cur['spend'], prv['spend']))}), conversiones {prv['conversions']:.0f} → {cur['conversions']:.0f}",
+                  "Inferencia: la campaña llegó a rendimientos decrecientes con esa audiencia o creatividad.", "inferencia",
+                  "Volver al presupuesto anterior en los conjuntos que empeoraron y abrir una audiencia o creatividad nueva en vez de subir la misma.",
+                  "CPA marginal: (gasto extra) / (conversiones extra).", "Si el CPA marginal supera el máximo tolerable: no escalar esa estructura.", [], 0)
+        # Una campaña concentra gasto sin resultados mientras otras convierten
+        for cid, c in camps.items():
+            if c["spend"] >= 0.2 * cur["spend"] and c["conversions"] == 0 and cur["conversions"] > 0 and c["clicks"] >= 30:
+                b.add(f"X-PAID-{key}-005:{cid}", "P1", plat, f"La campaña «{c['name']}» gasta sin convertir mientras el resto sí",
+                      f"{m(c['spend'])} ({c['spend'] * 100 / cur['spend']:.0f}% del gasto), {int(c['clicks'])} clics, 0 resultados; el total de la cuenta: {cur['conversions']:.0f}",
+                      "Inferencia: puede ser una campaña de otro objetivo (alcance o tráfico) mal comparada, o una que no tiene el evento bien asignado.",
+                      "inferencia", "Confirmar su objetivo y evento de optimización; si es de conversión, pausarla o mover su presupuesto a las que convierten.",
+                      "Conversiones de esa campaña a 7 días.", "Si el objetivo es otro: dejarla y sacarla de la comparación de CPA.", [], 0)
+        # Frecuencia (solo Meta informa frecuencia)
+        if key == "meta" and cur["frequency"] >= 3.5:
+            b.add("X-PAID-meta-006", "P2", plat, "La frecuencia es alta: la misma gente ve el anuncio muchas veces",
+                  f"frecuencia {cur['frequency']:.1f}, CTR {prv['ctr'] * 100:.2f}% → {cur['ctr'] * 100:.2f}%",
+                  "Inferencia: desgaste de creatividad o audiencia chica.", "inferencia",
+                  "Sumar creatividades nuevas o ampliar la audiencia; excluir a quien ya compró.", "Frecuencia y CTR a 7 días.", "Si el CTR se recupera: seguir rotando cada 2 o 3 semanas.", [], 0)
+        # ROAS sin margen
+        if cur["roas"]:
+            b.add(f"X-PAID-{key}-007", "P2", plat, "Hay ROAS, pero no alcanza para saber si es rentable",
+                  f"ROAS {cur['roas']:.2f} sobre {m(cur['spend'])} de gasto",
+                  "Opinión: un ROAS solo es bueno o malo frente al margen del producto y a los costos fijos; sin ese dato se puede pausar algo rentable o escalar algo que pierde plata.",
+                  "opinión", "Definir el margen bruto y el ROAS de equilibrio (1 / margen) y cargarlo como criterio de decisión.",
+                  "ROAS contra ROAS de equilibrio.", "Si el ROAS supera el de equilibrio con margen para costos: escalar. Si no: optimizar oferta o pausar.", [], 0)

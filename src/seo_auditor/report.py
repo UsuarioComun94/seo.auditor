@@ -153,6 +153,9 @@ def build_tabs(result: CrawlResult, issues: list[Issue], run_id: str, csv_link: 
             tabs["Cambios"] = _act.change_rows(changes, cols["Cambios"])
         if "Acciones" in cols:
             tabs["Acciones"] = _act.action_rows(_act.build_actions(result, issues, previous, changes), cols["Acciones"])
+    if "Pauta" in cols and result.ads:
+        from . import actions as _act2
+        tabs["Pauta"] = _act2.pauta_rows(result, cols["Pauta"])
     if "Palabras clave" in cols and result.gsc_status != "no_disponible":
         from . import keywords
         tabs["Palabras clave"] = keywords.tab_rows(result, cols["Palabras clave"])

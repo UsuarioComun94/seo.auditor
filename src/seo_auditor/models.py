@@ -101,6 +101,7 @@ class CrawlResult:
     gsc: dict = field(default_factory=dict)
     gsc_status: str = ""
     bing: dict = field(default_factory=dict)      # consultas de Bing Webmaster (opcional)
+    ads: dict = field(default_factory=dict)       # {"meta": {...}, "chatgpt": {...}} de seo_auditor.ads (solo lectura)
 
 
 @dataclass

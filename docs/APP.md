@@ -116,3 +116,14 @@ La vista **Acciones** (junto a «Auditoría del sitio» y «Búsqueda en Google�
 - Los problemas que no tienen un cruce propio se convierten igual en una acción por regla; su prioridad sube un nivel si las URLs afectadas concentran el 20% o más de los clics.
 
 Los mismos datos se guardan en las pestañas «Acciones» y «Cambios» de la planilla.
+
+## Pauta: Meta Ads y ChatGPT Ads (v0.10.0, solo lectura)
+
+- **Conexiones** tiene dos tarjetas nuevas. Pegás el token de Meta (permiso `ads_read`, mejor de un usuario del sistema) o la clave de ChatGPT Ads, tocás Guardar y Probar. Se guardan solo en tu computadora y nunca vuelven a la pantalla.
+- En cada sitio cargás el número de su cuenta de Meta y/o activás «Leer ChatGPT Ads». Al auditar, la app lee los últimos 28 días y los 28 anteriores.
+- La pestaña «Pauta» de la planilla guarda cuenta y campañas. En **Acciones** aparecen los cambios (gasto, CPC, CPA) y las acciones de pauta, cruzadas con el sitio:
+  - gasto con clics y cero conversiones: P0, validar el seguimiento antes de tocar nada;
+  - clics sin conversión, más las alertas de velocidad del sitio;
+  - costo por resultado en suba, frecuencia alta, escala sin retorno, campañas que gastan sin convertir, y ROAS sin margen.
+- En GitHub Actions, las credenciales van como secretos `META_ADS_TOKEN` y `CHATGPT_ADS_KEY`.
+- Sin verificar contra cuentas reales. Una sola clave de ChatGPT Ads por instalación.

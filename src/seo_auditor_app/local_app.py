@@ -45,6 +45,9 @@ def book_for_web(book: dict) -> dict:
     return {name: {"rows": _objs(t), "total": len(t.get("rows", []))} for name, t in book.get("tabs", {}).items()}
 
 
+ADS_KEYS = {"meta": ("meta_ads.key", "META_ADS_TOKEN"), "chatgpt": ("chatgpt_ads.key", "CHATGPT_ADS_KEY")}   # credenciales de pauta (solo lectura)
+
+
 def apply_env(ws: LocalWorkspace) -> None:
     """Variables que el motor lee: navegador de renderizado y clave de PageSpeed (guardada solo en tu carpeta)."""
     if browser.installed(ws.root):
@@ -57,6 +60,12 @@ def apply_env(ws: LocalWorkspace) -> None:
         os.environ["BING_API_KEY"] = bkey.read_text(encoding="utf-8").strip()
     else:
         os.environ.pop("BING_API_KEY", None)
+    for fname, env in ADS_KEYS.values():
+        akey = ws.root / fname
+        if akey.exists():
+            os.environ[env] = akey.read_text(encoding="utf-8").strip()
+        else:
+            os.environ.pop(env, None)
 
 
 def update_alerts(ws: LocalWorkspace) -> dict:
@@ -330,7 +339,7 @@ def make_handler(ws: LocalWorkspace, runner: Runner, token: str, port: int, jobs
                 return self._json(200, {"ok": True})
             if path == "/api/connections/test":
                 which = str(data.get("which", ""))
-                if which not in ("psi", "google", "bing"):
+                if which not in ("psi", "google", "bing", "meta", "chatgpt"):
                     return self._json(400, {"error": "conexión desconocida"})
                 apply_env(ws)
                 if not jobs.start(f"prueba {which}", lambda: _test_connection(ws, which)):
@@ -400,6 +409,20 @@ def make_handler(ws: LocalWorkspace, runner: Runner, token: str, port: int, jobs
                     path.unlink(missing_ok=True)
                     os.environ.pop("BING_API_KEY", None)
                 _forget_test(ws, "bing")
+            for which, (fname, env) in ADS_KEYS.items():
+                if f"{which}_ads_key" in d:
+                    secret = str(d[f"{which}_ads_key"] or "").strip()
+                    if len(secret) > 600 or any(c.isspace() for c in secret):
+                        return self._json(400, {"error": "La credencial no parece válida (sin espacios, hasta 600 caracteres)."})
+                    path = ws.root / fname
+                    if secret:
+                        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+                        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+                            fh.write(secret)
+                    else:
+                        path.unlink(missing_ok=True)
+                        os.environ.pop(env, None)
+                    _forget_test(ws, which)
             self._json(200, {"ok": True, "ajustes": _settings(ws)})
 
         def _save_site(self, d: dict) -> None:
@@ -410,7 +433,9 @@ def make_handler(ws: LocalWorkspace, runner: Runner, token: str, port: int, jobs
                 "autorizado": "TRUE" if d.get("autorizado") else "", "render_js": "TRUE" if d.get("render_js") else "",
                 "max_urls": str(d.get("max_urls", "") or ""), "notas": str(d.get("notas", ""))[:200],
                 "search_console": str(d.get("search_console", "")).strip()[:200],
-                "pagespeed": "TRUE" if d.get("pagespeed", True) else "FALSE"})
+                "pagespeed": "TRUE" if d.get("pagespeed", True) else "FALSE",
+                "meta_ads": str(d.get("meta_ads", "")).strip().replace("act_", "")[:30],
+                "chatgpt_ads": "TRUE" if d.get("chatgpt_ads") else ""})
             if row["modo"] not in MODES:
                 return self._json(400, {"error": "el modo debe ser own, client o competitor"})
             ents = parse_clients(CLIENTES_HEADER, [[row[c] for c in CLIENTES_HEADER]], require_sheet=False)
@@ -474,6 +499,26 @@ def _test_connection(ws: LocalWorkspace, which: str) -> tuple[bool, str]:
                 raise RuntimeError("No hay clave guardada.")
             PsiClient(key, timeout=90, retries=0).lab("https://example.com/")
             ok, msg = True, "La clave funciona: PageSpeed respondió."
+        elif which in ADS_KEYS:
+            from seo_auditor import ads as ads_mod
+            path = ws.root / ADS_KEYS[which][0]
+            secret = path.read_text(encoding="utf-8").strip() if path.exists() else ""
+            if not secret:
+                raise RuntimeError("No hay credencial guardada.")
+            try:
+                if which == "meta":
+                    accts = ads_mod.MetaAdsClient(secret, timeout=30).accounts()
+                    shown = ", ".join(f"{a['name'] or 'sin nombre'} ({a['id']})" for a in accts[:6])
+                    msg = ("Token válido. Cuentas publicitarias a las que llega: " + shown + (" …" if len(accts) > 6 else "")
+                           if accts else "Token válido, pero no devuelve cuentas publicitarias: revisá que tenga el permiso ads_read y acceso a la cuenta.")
+                else:
+                    from datetime import date, timedelta
+                    day = (date.today() - timedelta(days=1)).isoformat()
+                    ads_mod.ChatGptAdsClient(secret, timeout=30).insights(day, day)
+                    msg = "La clave funciona: ChatGPT Ads respondió."
+                ok = True
+            except ads_mod.AdsError as exc:
+                raise RuntimeError(str(exc)) from None
         elif which == "bing":
             from seo_auditor.bing import BingClient
             path = ws.root / "bing.key"
@@ -507,7 +552,8 @@ def _settings(ws: LocalWorkspace) -> dict:
     from seo_auditor.gsc_oauth import TokenStore
     return {"programacion": _read_json(ws.root / "programacion.json", {"enabled": False}),
             "navegador": browser.installed(ws.root), "navegador_usado": browser.available(ws.root), "google": TokenStore(ws.root).load() is not None,
-            "psi": (ws.root / "pagespeed.key").exists(), "bing": (ws.root / "bing.key").exists(), "dias": scheduler.DAYS,
+            "psi": (ws.root / "pagespeed.key").exists(), "bing": (ws.root / "bing.key").exists(),
+            "meta": (ws.root / "meta_ads.key").exists(), "chatgpt": (ws.root / "chatgpt_ads.key").exists(), "dias": scheduler.DAYS,
             "conexiones": _conexiones(ws)}
 
 

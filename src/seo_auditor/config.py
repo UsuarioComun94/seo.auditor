@@ -69,6 +69,8 @@ class ClientConfig:
     sheets: SheetsConfig = field(default_factory=SheetsConfig)
     perf: PerfConfig = field(default_factory=PerfConfig)
     search_console: str = ""      # propiedad de Search Console; solo own/client
+    meta_ads: str = ""            # ID de la cuenta publicitaria de Meta (solo lectura); solo own/client
+    chatgpt_ads: bool = False     # leer la cuenta de ChatGPT Ads de la clave guardada; solo own/client
 
 
 def _as_dict(value: Any) -> dict:
@@ -164,6 +166,12 @@ def parse_config(raw: Any) -> ClientConfig:
     if isinstance(perf.max_pages, bool) or not isinstance(perf.max_pages, int) or not 1 <= perf.max_pages <= 20:
         errors.append("performance.max_pages debe ser un entero entre 1 y 20")
     search_console = str(raw.get("search_console", "") or "").strip()
+    meta_ads = str(raw.get("meta_ads", "") or "").strip().replace("act_", "")
+    chatgpt_ads = raw.get("chatgpt_ads", False) is True
+    if meta_ads and not meta_ads.isdigit():
+        errors.append("meta_ads debe ser el número de la cuenta publicitaria (por ejemplo 1234567890)")
+    if (meta_ads or chatgpt_ads) and mode == "competitor":
+        errors.append("competitor: las cuentas publicitarias solo existen para sitios propios o con acceso del cliente")
     if search_console and mode == "competitor":
         errors.append("competitor: Search Console solo existe para sitios propios o con acceso del cliente")
 
@@ -180,6 +188,8 @@ def parse_config(raw: Any) -> ClientConfig:
         sheets=sheets,
         perf=perf,
         search_console=search_console,
+        meta_ads=meta_ads,
+        chatgpt_ads=chatgpt_ads,
     )
 
 

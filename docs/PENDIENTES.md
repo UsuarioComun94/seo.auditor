@@ -20,3 +20,8 @@ Ante cualquier fallo, copiá el mensaje tal como aparece: con eso se corrige sin
 - Auditar un sitio con Search Console conectado y revisar las pestañas «IA de Google» e «Indexación» del tablero. Si Google rechaza el permiso de inspección de URL, la auditoría sigue sin esos datos y avisa en el log.
 - Ver `docs/ROADMAP_ACCIONES.md` (conectores de pauta, métricas faltantes y apartado Acciones) y confirmar el plan.
 - Marcar `activo=FALSE` en la hoja Panel para exterra.com.ar (no resuelve el DNS y hace fallar la corrida programada).
+
+## Pauta (v0.10.0)
+
+- Conectar un token real de Meta (permiso ads_read) y una clave real de ChatGPT Ads y probar. Si ChatGPT Ads responde con otra forma de datos, avisar para ajustar el lector.
+- Decidir con cada cliente su CPA máximo y su margen: hoy las acciones de pauta no pueden juzgar rentabilidad sin ese dato.

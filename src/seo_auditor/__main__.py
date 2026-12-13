@@ -164,6 +164,27 @@ def audit_site(cfg: ClientConfig, ctx: Context, *, publish: bool, upload_csv: bo
         except Exception as exc:  # noqa: BLE001 - nunca frena el resto de la auditoría
             print(f"AVISO {pre}Bing no disponible: {type(exc).__name__}", file=sys.stderr)
 
+    if publish and cfg.mode in ("own", "client") and (cfg.meta_ads or cfg.chatgpt_ads):
+        from . import ads as ads_mod
+        for which, wanted, env, fn in (("meta", bool(cfg.meta_ads), "META_ADS_TOKEN", None), ("chatgpt", cfg.chatgpt_ads, "CHATGPT_ADS_KEY", None)):
+            secret = os.environ.get(env, "").strip()
+            if not wanted:
+                continue
+            if not secret:
+                print(f"AVISO {pre}{ads_mod.PLATFORM_LABEL[which]}: falta la credencial ({env}); se omite", file=sys.stderr)
+                continue
+            try:
+                if which == "meta":
+                    result.ads["meta"] = ads_mod.fetch_meta(ads_mod.MetaAdsClient(secret), cfg.meta_ads)
+                else:
+                    result.ads["chatgpt"] = ads_mod.fetch_chatgpt(ads_mod.ChatGptAdsClient(secret))
+                d = result.ads[which]
+                print(f"{pre}{ads_mod.PLATFORM_LABEL[which]}: {len(d['cur'])} campañas con datos en el período")
+            except ads_mod.AdsError as exc:
+                print(f"AVISO {pre}{exc}", file=sys.stderr)
+            except Exception as exc:  # noqa: BLE001 - nunca frena el resto de la auditoría
+                print(f"AVISO {pre}{ads_mod.PLATFORM_LABEL[which]} no disponible: {type(exc).__name__}", file=sys.stderr)
+
     weights = ctx.schema.get("severity_weights", {})
     scale = ctx.schema.get("score_scale", DEFAULT_SCALE)
     issues = run_checks(result, ctx.rules, Scope(cfg.domain))
