@@ -606,6 +606,20 @@ def paid_actions(result: CrawlResult, issues: list[Issue], b: "_Builder", gsc_to
                   f"frecuencia {cur['frequency']:.1f}, CTR {prv['ctr'] * 100:.2f}% → {cur['ctr'] * 100:.2f}%",
                   "Inferencia: desgaste de creatividad o audiencia chica.", "inferencia",
                   "Sumar creatividades nuevas o ampliar la audiencia; excluir a quien ya compró.", "Frecuencia y CTR a 7 días.", "Si el CTR se recupera: seguir rotando cada 2 o 3 semanas.", [], 0)
+        # Google: parte de la demanda de búsqueda que se pierde
+        if key == "google" and cur["conversions"] > 0:
+            if cur["is_lost_budget"] >= 0.30:
+                b.add("X-PAID-google-008", "P2", plat, "Las campañas de búsqueda pierden demanda por falta de presupuesto",
+                      f"impresiones perdidas por presupuesto {cur['is_lost_budget'] * 100:.0f}% (antes {prv['is_lost_budget'] * 100:.0f}%), CPA {m(cur['cpa'])}",
+                      "Hecho: Google informa qué parte de las búsquedas elegibles no mostró el anuncio por el tope diario. Inferencia: si el CPA está por debajo del máximo tolerable, el tope corta ventas rentables.",
+                      "inferencia", "Si el CPA está dentro de tu máximo: subir el presupuesto de las campañas que más pierden, de a un 20% por vez. Si no: bajar pujas o pausar términos caros en vez de subir presupuesto.",
+                      "Impresiones perdidas por presupuesto y CPA a 7 días.", "Si el CPA se mantiene: seguir subiendo. Si sube más de 30%: volver al presupuesto anterior.", [], 0)
+            if cur["is_lost_rank"] >= 0.40:
+                b.add("X-PAID-google-009", "P2", plat, "Se pierde mucha demanda por ranking del anuncio",
+                      f"impresiones perdidas por ranking {cur['is_lost_rank'] * 100:.0f}% (antes {prv['is_lost_rank'] * 100:.0f}%), CTR {cur['ctr'] * 100:.2f}%",
+                      "Inferencia: el anuncio compite con puja o calidad (relevancia anuncio–palabra–página) más baja que la de otros. Revisar también la velocidad y coherencia de la página de destino.",
+                      "inferencia", "Mejorar relevancia: títulos con la palabra clave, página de destino que responda a esa búsqueda y alertas de velocidad resueltas; recién después evaluar subir la puja.",
+                      "Impresiones perdidas por ranking y CTR a 14 días.", "Si baja el porcentaje perdido: mantener. Si no cambia: revisar términos de búsqueda y negativas.", [], 0)
         # ROAS sin margen
         if cur["roas"]:
             b.add(f"X-PAID-{key}-007", "P2", plat, "Hay ROAS, pero no alcanza para saber si es rentable",

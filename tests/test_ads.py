@@ -133,3 +133,51 @@ def test_campaign_burning_budget_and_paid_changes_and_rows():
     rows = pauta_rows(r, PAUTA_COLUMNS)
     assert all(len(x) == len(PAUTA_COLUMNS) for x in rows)
     assert {x[1] for x in rows} == {"cuenta", "campaña"} and {x[4] for x in rows} == {"actual", "anterior"}
+
+
+class PostSess(Sess):
+    def post(self, url, headers=None, json=None, timeout=None, params=None):
+        self.calls.append((url, headers, json))
+        return self.resps.pop(0)
+
+
+def test_tiktok_header_paging_and_error_code_without_leaking_token():
+    row = lambda cid, spend: {"dimensions": {"campaign_id": cid}, "metrics": {"campaign_name": "T" + cid, "impressions": "1000", "clicks": "40",
+                                                                              "spend": spend, "conversion": "2", "currency": "ARS"}}
+    s = Sess(Resp(200, {"code": 0, "data": {"list": [row("1", "10.5")], "page_info": {"total_page": 2}}}),
+             Resp(200, {"code": 0, "data": {"list": [row("2", "4")], "page_info": {"total_page": 2}}}))
+    rows = ads.TikTokAdsClient("TTOK", session=s).insights("777", "2026-11-01", "2026-11-28")
+    assert [r["spend"] for r in rows] == [10.5, 4] and rows[0]["conversions"] == 2 and rows[0]["clicks"] == 40
+    assert s.calls[0][1] == {"Access-Token": "TTOK"} and "TTOK" not in json.dumps(s.calls[0][2]) and s.calls[1][2]["page"] == 2
+    with pytest.raises(ads.AdsError) as e:
+        ads.TikTokAdsClient("TTOK", session=Sess(Resp(200, {"code": 40105, "message": "Access token is invalid"}))).insights("1", "a", "b")
+    assert "40105" in str(e.value) and "TTOK" not in str(e.value)
+
+
+def test_google_ads_micros_headers_body_and_lost_share():
+    class Acc:
+        def access_token(self):
+            return "ACCTOK"
+    res = {"results": [{"customer": {"currencyCode": "ARS"}, "campaign": {"id": "5", "name": "Search"},
+                        "metrics": {"impressions": "1000", "clicks": "80", "costMicros": "25000000", "conversions": 4.5,
+                                    "conversionsValue": 900, "searchBudgetLostImpressionShare": 0.4, "searchRankLostImpressionShare": 0.1}}]}
+    s = PostSess(Resp(200, res))
+    rows = ads.GoogleAdsClient(Acc(), "DEV", "123-456-7890", session=s).insights("111-222-3333", "2026-11-01", "2026-11-28")
+    assert rows[0]["spend"] == 25 and rows[0]["conversions"] == 4.5 and rows[0]["is_lost_budget"] == 0.4 and rows[0]["currency"] == "ARS"
+    url, headers, body = s.calls[0]
+    assert "/customers/1112223333/googleAds:search" in url
+    assert headers == {"Authorization": "Bearer ACCTOK", "developer-token": "DEV", "login-customer-id": "1234567890"}
+    assert "BETWEEN '2026-11-01' AND '2026-11-28'" in body["query"]
+    # sin developer token ni cuenta administradora no se envían esas cabeceras
+    s2 = PostSess(Resp(200, {"resourceNames": []}))
+    s2.get = lambda *a, **k: Resp(200, {"resourceNames": ["customers/99"]})
+    assert ads.GoogleAdsClient(Acc(), session=s2).accessible() == ["99"]
+
+
+def test_google_lost_impression_share_rules_need_conversions():
+    cur = [dict(_row(300, 200, 12), is_lost_budget=0.5, is_lost_rank=0.5)]
+    prv = [dict(_row(300, 200, 12), is_lost_budget=0.1, is_lost_rank=0.2)]
+    a = _acts(_res(cur, prv, key="google"))
+    assert a["X-PAID-google-008"]["prioridad"] == "P2" and a["X-PAID-google-009"]["plataforma"] == "Pauta: Google"
+    a = _acts(_res([dict(cur[0], conversions=0)], prv, key="google"))
+    assert "X-PAID-google-008" not in a and a["X-PAID-google-001"]["prioridad"] == "P0"

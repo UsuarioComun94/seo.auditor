@@ -127,3 +127,11 @@ Los mismos datos se guardan en las pestañas «Acciones» y «Cambios» de la pl
   - costo por resultado en suba, frecuencia alta, escala sin retorno, campañas que gastan sin convertir, y ROAS sin margen.
 - En GitHub Actions, las credenciales van como secretos `META_ADS_TOKEN` y `CHATGPT_ADS_KEY`.
 - Sin verificar contra cuentas reales. Una sola clave de ChatGPT Ads por instalación.
+
+## Pauta: TikTok Ads y Google Ads (v0.11.0, solo lectura)
+
+- **TikTok**: pegás el token de acceso de tu app de TikTok for Business (permiso de reportes) y en cada sitio cargás el número de anunciante. Para probar, hace falta un anunciante cargado en algún sitio.
+- **Google Ads**: reutiliza el ID de cliente de Google de Search Console. Habilitá «Google Ads API» en ese proyecto de Google Cloud, tocá Conectar y aceptá el permiso. Si tu cuenta usa developer token o entra por una cuenta administradora (MCC), cargalos en la tarjeta. En cada sitio cargás el ID de cliente (123-456-7890).
+- Nuevas acciones de Google: impresiones de búsqueda perdidas por presupuesto (30% o más) o por ranking (40% o más), solo si hay conversiones registradas.
+- En GitHub Actions: secretos `TIKTOK_ADS_TOKEN` y, para Google, `GOOGLE_ADS_CLIENT_ID`, `GOOGLE_ADS_CLIENT_SECRET`, `GOOGLE_ADS_REFRESH_TOKEN` (más `GOOGLE_ADS_DEVELOPER_TOKEN` y `GOOGLE_ADS_LOGIN_CUSTOMER_ID` si corresponde).
+- **Sin verificar contra cuentas reales.** La forma de la respuesta de TikTok y la cabecera `Access-Token` salen de su SDK oficial, no de una prueba. La documentación de Google Ads se contradice sobre el developer token (dice que se retiró, pero lo sigue listando como cabecera); la app lo envía solo si lo cargás.

@@ -1,6 +1,6 @@
 # Roadmap secundario: conectores de pauta, métricas SEO/GEO avanzadas y apartado «Acciones»
 
-Fecha de la revisión: 2026-12-13. Estado: **etapas B, E (v0.9.0) y A1 (v0.10.0) hechas; TikTok, Google Ads, LinkedIn, GA4 y el PDF de acciones pendientes**. Ver la tabla de etapas al final.
+Fecha de la revisión: 2026-12-13. Estado: **etapas B, E (v0.9.0) y A1 (v0.10.0) y A2 (v0.11.0) hechas; LinkedIn, GA4 y el PDF de acciones pendientes**. Ver la tabla de etapas al final.
 Cada etapa se cierra con tests, prueba en navegador con servidores simulados y release, igual que el roadmap principal.
 
 ## 1. Verificación de los conectores que existen hoy
@@ -86,7 +86,7 @@ Las acciones de pauta no se proponen si no hay seguimiento de conversiones valid
 | Etapa | Contenido | Depende de | Estado |
 |---|---|---|---|
 | A1 | Base común de conectores de pauta (credenciales locales, prueba de conexión en «Conexiones», errores sin filtrar secretos) + **ChatGPT Ads** y **Meta Ads** (por token pegado) | Nada | **Hecha en v0.10.0**, probada solo con servidores simulados. ChatGPT Ads: la forma de la respuesta y la ruta para listar cuentas no figuran en la documentación que se pudo leer; el lector es tolerante y hay que confirmarlo con una cuenta real. Limitación: una sola clave de ChatGPT Ads por instalación |
-| A2 | **TikTok Ads** y **Google Ads** (guía de alta de la app y OAuth) | Verificar documentación oficial de ambos | Pendiente |
+| A2 | **TikTok Ads** y **Google Ads** (guía de alta de la app y OAuth) | Verificar documentación oficial de ambos | **Hecha en v0.11.0** (sin verificar contra cuentas reales) |
 | A3 | **LinkedIn Ads** | Aprobación del programa de LinkedIn (del usuario) | Pendiente |
 | B | Métricas SEO nuevas de crawl y cabeceras | Nada | **Hecha en v0.9.0**: ONP-013 a 016, TECH-013 a 018 (contenido flaco, casi duplicado, Open Graph, texto ancla genérico, profundidad, compresión, peso, HSTS, vencimiento del certificado, sitemap en robots.txt). Falta: sintaxis de robots.txt, `lastmod`, www y barra final, hreflang completo, relevancia título–consulta |
 | C | Métricas GEO nuevas de crawl (respuesta directa, entidad) + planilla de muestreo | Nada | Pendiente |

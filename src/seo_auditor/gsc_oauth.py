@@ -54,8 +54,8 @@ def pkce_pair() -> tuple[str, str]:
 
 
 class TokenStore:
-    def __init__(self, home: Path):
-        self.path = Path(home) / "google_oauth.json"
+    def __init__(self, home: Path, filename: str = "google_oauth.json"):
+        self.path = Path(home) / filename
 
     def load(self) -> dict | None:
         try:
@@ -77,7 +77,7 @@ class TokenStore:
 
 
 def authorize(client_id: str, client_secret: str, open_url, timeout: float = 180.0,
-              auth_url: str = AUTH_URL, token_url: str = TOKEN_URL, session=None) -> str:
+              auth_url: str = AUTH_URL, token_url: str = TOKEN_URL, session=None, scope: str = SCOPE) -> str:
     """Corre el flujo completo y devuelve el refresh_token. open_url(url) abre el navegador."""
     if not client_id.strip():
         raise OAuthError("falta el ID de cliente")
@@ -110,7 +110,7 @@ def authorize(client_id: str, client_secret: str, open_url, timeout: float = 180
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     try:
         open_url(auth_url + "?" + urlencode({
-            "client_id": client_id, "redirect_uri": redirect, "response_type": "code", "scope": SCOPE,
+            "client_id": client_id, "redirect_uri": redirect, "response_type": "code", "scope": scope,
             "code_challenge": challenge, "code_challenge_method": "S256", "state": state,
             "access_type": "offline", "prompt": "consent"}))
         if not done.wait(timeout):

@@ -164,26 +164,43 @@ def audit_site(cfg: ClientConfig, ctx: Context, *, publish: bool, upload_csv: bo
         except Exception as exc:  # noqa: BLE001 - nunca frena el resto de la auditoría
             print(f"AVISO {pre}Bing no disponible: {type(exc).__name__}", file=sys.stderr)
 
-    if publish and cfg.mode in ("own", "client") and (cfg.meta_ads or cfg.chatgpt_ads):
+    if publish and cfg.mode in ("own", "client") and (cfg.meta_ads or cfg.chatgpt_ads or cfg.tiktok_ads or cfg.google_ads):
         from . import ads as ads_mod
-        for which, wanted, env, fn in (("meta", bool(cfg.meta_ads), "META_ADS_TOKEN", None), ("chatgpt", cfg.chatgpt_ads, "CHATGPT_ADS_KEY", None)):
-            secret = os.environ.get(env, "").strip()
+        from .gsc_oauth import TokenStore
+
+        def _google():
+            store = TokenStore(ctx.local.root, "google_ads_oauth.json") if ctx.local is not None else ads_mod.EnvStore()
+            if store.load() is None:
+                return None
+            return ads_mod.GoogleAdsClient(ads_mod.OAuthAccess(store), os.environ.get("GOOGLE_ADS_DEVELOPER_TOKEN", ""),
+                                           os.environ.get("GOOGLE_ADS_LOGIN_CUSTOMER_ID", ""))
+
+        jobs = (("meta", bool(cfg.meta_ads), "META_ADS_TOKEN", lambda s_: ads_mod.fetch_meta(ads_mod.MetaAdsClient(s_), cfg.meta_ads)),
+                ("chatgpt", cfg.chatgpt_ads, "CHATGPT_ADS_KEY", lambda s_: ads_mod.fetch_chatgpt(ads_mod.ChatGptAdsClient(s_))),
+                ("tiktok", bool(cfg.tiktok_ads), "TIKTOK_ADS_TOKEN", lambda s_: ads_mod.fetch_tiktok(ads_mod.TikTokAdsClient(s_), cfg.tiktok_ads)),
+                ("google", bool(cfg.google_ads), "", None))
+        for which, wanted, env, fn in jobs:
             if not wanted:
                 continue
+            label = ads_mod.PLATFORM_LABEL[which]
+            secret = os.environ.get(env, "").strip() if env else "-"
             if not secret:
-                print(f"AVISO {pre}{ads_mod.PLATFORM_LABEL[which]}: falta la credencial ({env}); se omite", file=sys.stderr)
+                print(f"AVISO {pre}{label}: falta la credencial ({env}); se omite", file=sys.stderr)
                 continue
             try:
-                if which == "meta":
-                    result.ads["meta"] = ads_mod.fetch_meta(ads_mod.MetaAdsClient(secret), cfg.meta_ads)
+                if which == "google":
+                    client = _google()
+                    if client is None:
+                        print(f"AVISO {pre}{label}: Google Ads no está conectado; se omite", file=sys.stderr)
+                        continue
+                    result.ads[which] = ads_mod.fetch_google(client, cfg.google_ads)
                 else:
-                    result.ads["chatgpt"] = ads_mod.fetch_chatgpt(ads_mod.ChatGptAdsClient(secret))
-                d = result.ads[which]
-                print(f"{pre}{ads_mod.PLATFORM_LABEL[which]}: {len(d['cur'])} campañas con datos en el período")
+                    result.ads[which] = fn(secret)
+                print(f"{pre}{label}: {len(result.ads[which]['cur'])} campañas con datos en el período")
             except ads_mod.AdsError as exc:
                 print(f"AVISO {pre}{exc}", file=sys.stderr)
             except Exception as exc:  # noqa: BLE001 - nunca frena el resto de la auditoría
-                print(f"AVISO {pre}{ads_mod.PLATFORM_LABEL[which]} no disponible: {type(exc).__name__}", file=sys.stderr)
+                print(f"AVISO {pre}{label} no disponible: {type(exc).__name__}", file=sys.stderr)
 
     weights = ctx.schema.get("severity_weights", {})
     scale = ctx.schema.get("score_scale", DEFAULT_SCALE)

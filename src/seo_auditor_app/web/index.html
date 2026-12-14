@@ -264,6 +264,18 @@ input[type=search],select{font:inherit;font-size:13px;padding:6px 10px;border:1p
       <div class="sub" id="cChatgptTxt"></div>
       <div style="display:flex;gap:8px;margin-top:8px"><input id="chatgptKey" type="password" placeholder="Clave de ChatGPT Ads" style="flex:1" autocomplete="off"><button class="btn" id="chatgptSave" type="button">Guardar</button></div>
       <div style="display:flex;gap:8px;margin-top:8px"><button class="btn" id="chatgptTest" type="button">Probar</button><button class="btn" id="chatgptDel" type="button">Quitar</button></div></section>
+    <section id="cTiktok"><h2 style="font-size:14px">TikTok Ads <span class="tag" id="cTiktokTag"></span></h2>
+      <div class="sub">Qué suma: gasto, clics y conversiones de tus campañas de TikTok. Solo lectura. Sin verificar contra una cuenta real.</div>
+      <details><summary class="sub">Cómo conseguir el token</summary><ol class="sub"><li>En TikTok for Business → Developers, creá una app y pedí el permiso de reportes (Reporting) de anuncios.</li><li>Autorizá tu cuenta de anunciante y copiá el token de acceso.</li><li>Pegalo acá, Guardar. En cada sitio cargá el número de anunciante y después tocá Probar.</li></ol></details>
+      <div class="sub" id="cTiktokTxt"></div>
+      <div style="display:flex;gap:8px;margin-top:8px"><input id="tiktokKey" type="password" placeholder="Token de acceso de TikTok" style="flex:1" autocomplete="off"><button class="btn" id="tiktokSave" type="button">Guardar</button></div>
+      <div style="display:flex;gap:8px;margin-top:8px"><button class="btn" id="tiktokTest" type="button">Probar</button><button class="btn" id="tiktokDel" type="button">Quitar</button></div></section>
+    <section id="cGads"><h2 style="font-size:14px">Google Ads <span class="tag" id="cGadsTag"></span></h2>
+      <div class="sub">Qué suma: gasto, clics, conversiones y la parte de impresiones que perdés por presupuesto o por ranking. Solo lectura. Reutiliza el ID de cliente de Google de Search Console; en Google Cloud hay que habilitar «Google Ads API» en ese mismo proyecto. Sin verificar contra una cuenta real.</div>
+      <details><summary class="sub">Cómo conectarla</summary><ol class="sub"><li>Conectá primero Google (Search Console) más arriba.</li><li>En Google Cloud Console habilitá «Google Ads API» y, si Google lo pide, solicitá el nivel de acceso Explorer o Basic desde la página de la API.</li><li>Si tu cuenta usa developer token, pegalo acá. Si entrás por una cuenta administradora (MCC), cargá su ID.</li><li>Tocá Conectar, aceptá el permiso en el navegador y después Probar. En cada sitio cargá el ID de cliente (123-456-7890).</li></ol></details>
+      <div class="sub" id="cGadsTxt"></div>
+      <div style="display:grid;gap:8px;margin-top:8px"><input id="gadsDev" type="password" placeholder="Developer token (si tu cuenta lo usa)" autocomplete="off"><input id="gadsLogin" placeholder="ID de la cuenta administradora (opcional)">
+      <div style="display:flex;gap:8px"><button class="btn" id="gadsSave" type="button">Guardar datos</button><button class="btn" id="gadsOn" type="button">Conectar</button><button class="btn" id="gadsTest" type="button">Probar</button><button class="btn" id="gadsOff" type="button">Desconectar</button></div></div></section>
     <section><h2 style="font-size:14px">Lo que esta app no hace</h2>
       <div class="sub">No inicia sesión en sitios ajenos ni audita páginas detrás de un login: ve el sitio como lo ve Google, de forma pública. Google Sheets y las cuentas de servicio solo se usan en el modo GitHub Actions y se guardan en los Secrets del repositorio, no acá.</div></section>
     <div id="connMsg" class="sub" role="status"></div>
@@ -280,6 +292,8 @@ input[type=search],select{font:inherit;font-size:13px;padding:6px 10px;border:1p
     <label><input type="checkbox" name="pagespeed" checked> Medir velocidad con PageSpeed</label>
     <label>Cuenta publicitaria de Meta (opcional)<br><input name="meta_ads" placeholder="Número de la cuenta, por ejemplo 1234567890" style="width:100%" inputmode="numeric"></label>
     <label><input type="checkbox" name="chatgpt_ads"> Leer ChatGPT Ads de este sitio</label>
+    <label>Anunciante de TikTok Ads (opcional)<br><input name="tiktok_ads" placeholder="Número del anunciante" style="width:100%" inputmode="numeric"></label>
+    <label>Cuenta de Google Ads (opcional)<br><input name="google_ads" placeholder="123-456-7890" style="width:100%"></label>
     <label>Máximo de páginas<br><input name="max_urls" type="number" min="1" max="10000" placeholder="1000"></label>
     <div id="siteErr" class="down" role="alert"></div>
     <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" id="cancelSite" type="button">Cancelar</button><button class="btn" type="submit">Guardar</button></div>
@@ -1254,6 +1268,9 @@ function fillConns(){
   $("#bingTest").hidden=$("#bingDel").hidden=!a.bing;
   connState($("#cMetaTag"),$("#cMetaTxt"),a.meta,c.meta,"Sin token guardado.","Hay un token guardado en tu computadora. Tocá Probar para confirmar que funciona.");
   connState($("#cChatgptTag"),$("#cChatgptTxt"),a.chatgpt,c.chatgpt,"Sin clave guardada.","Hay una clave guardada en tu computadora. Tocá Probar para confirmar que funciona.");
+  connState($("#cTiktokTag"),$("#cTiktokTxt"),a.tiktok,c.tiktok,"Sin token guardado.","Hay un token guardado en tu computadora. Tocá Probar para confirmar que funciona.");
+  connState($("#cGadsTag"),$("#cGadsTxt"),a.google_ads,c.google_ads,"Sin conectar.","Conectado. Tocá Probar para ver a qué cuentas de Google Ads llega.");
+  $("#tiktokTest").hidden=$("#tiktokDel").hidden=!a.tiktok;$("#gadsTest").hidden=$("#gadsOff").hidden=!a.google_ads;
   $("#metaTest").hidden=$("#metaDel").hidden=!a.meta;$("#chatgptTest").hidden=$("#chatgptDel").hidden=!a.chatgpt;
   $("#psiTest").hidden=$("#psiDel").hidden=!a.psi;$("#gTest").hidden=$("#gOff").hidden=!a.google;
 }
@@ -1291,7 +1308,11 @@ async function testConn(which){try{await api("/api/connections/test",{which});$(
 $("#psiTest").addEventListener("click",()=>testConn("psi"));$("#gTest").addEventListener("click",()=>testConn("google"));
 $("#bingTest").addEventListener("click",()=>testConn("bing"));
 $("#metaTest").addEventListener("click",()=>testConn("meta"));$("#chatgptTest").addEventListener("click",()=>testConn("chatgpt"));
-for(const w of ["meta","chatgpt"]){
+$("#tiktokTest").addEventListener("click",()=>testConn("tiktok"));$("#gadsTest").addEventListener("click",()=>testConn("google_ads"));
+$("#gadsSave").addEventListener("click",async()=>{try{const b={google_ads_login_id:$("#gadsLogin").value};if($("#gadsDev").value)b.google_ads_dev_token=$("#gadsDev").value;const j=await api("/api/settings",b);$("#gadsDev").value="";S.aj=j.ajustes;fillSettings();$("#connMsg").textContent="Datos guardados.";}catch(e){$("#connMsg").textContent=e.message;}});
+$("#gadsOn").addEventListener("click",async()=>{try{await api("/api/google_ads/connect",{});$("#connMsg").textContent="Se abrió el navegador: aceptá el permiso de lectura de Google Ads.";pollTasks();}catch(e){$("#connMsg").textContent=e.message;}});
+$("#gadsOff").addEventListener("click",async()=>{await api("/api/google_ads/disconnect",{});const j=await api("/api/tasks");S.aj=j.ajustes;fillSettings();$("#connMsg").textContent="Google Ads desconectado.";});
+for(const w of ["meta","chatgpt","tiktok"]){
   $("#"+w+"Save").addEventListener("click",async()=>{try{const j=await api("/api/settings",{[w+"_ads_key"]:$("#"+w+"Key").value});$("#"+w+"Key").value="";S.aj=j.ajustes;fillSettings();$("#connMsg").textContent="Guardado. Tocá Probar para confirmar que funciona.";}catch(e){$("#connMsg").textContent=e.message;}});
   $("#"+w+"Del").addEventListener("click",async()=>{try{const j=await api("/api/settings",{[w+"_ads_key"]:""});S.aj=j.ajustes;fillSettings();$("#connMsg").textContent="Credencial quitada.";}catch(e){$("#connMsg").textContent=e.message;}});
 }
@@ -1308,7 +1329,7 @@ $("#cancelSite").addEventListener("click",()=>$("#siteDlg").close());
 $("#siteForm").addEventListener("submit",async e=>{
   e.preventDefault();const f=new FormData(e.target);const err=$("#siteErr");err.textContent="";
   try{
-    await api("/api/site",{nombre:f.get("nombre"),dominio:f.get("dominio"),modo:f.get("modo"),autorizado:f.get("autorizado")==="on",render_js:f.get("render_js")==="on",search_console:f.get("search_console"),pagespeed:f.get("pagespeed")==="on",meta_ads:f.get("meta_ads"),chatgpt_ads:f.get("chatgpt_ads")==="on",max_urls:f.get("max_urls")});
+    await api("/api/site",{nombre:f.get("nombre"),dominio:f.get("dominio"),modo:f.get("modo"),autorizado:f.get("autorizado")==="on",render_js:f.get("render_js")==="on",search_console:f.get("search_console"),pagespeed:f.get("pagespeed")==="on",meta_ads:f.get("meta_ads"),chatgpt_ads:f.get("chatgpt_ads")==="on",tiktok_ads:f.get("tiktok_ads"),google_ads:f.get("google_ads"),max_urls:f.get("max_urls")});
     $("#siteDlg").close();e.target.reset();S.current=String(f.get("nombre")).trim();await loadLive();
   }catch(x){err.textContent=x.message;}
 });

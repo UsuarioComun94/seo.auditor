@@ -71,6 +71,8 @@ class ClientConfig:
     search_console: str = ""      # propiedad de Search Console; solo own/client
     meta_ads: str = ""            # ID de la cuenta publicitaria de Meta (solo lectura); solo own/client
     chatgpt_ads: bool = False     # leer la cuenta de ChatGPT Ads de la clave guardada; solo own/client
+    tiktok_ads: str = ""          # ID del anunciante de TikTok Ads (solo lectura); solo own/client
+    google_ads: str = ""          # ID de cliente de Google Ads, sin guiones (solo lectura); solo own/client
 
 
 def _as_dict(value: Any) -> dict:
@@ -168,9 +170,15 @@ def parse_config(raw: Any) -> ClientConfig:
     search_console = str(raw.get("search_console", "") or "").strip()
     meta_ads = str(raw.get("meta_ads", "") or "").strip().replace("act_", "")
     chatgpt_ads = raw.get("chatgpt_ads", False) is True
+    tiktok_ads = str(raw.get("tiktok_ads", "") or "").strip()
+    google_ads = str(raw.get("google_ads", "") or "").strip().replace("-", "")
+    if tiktok_ads and not tiktok_ads.isdigit():
+        errors.append("tiktok_ads debe ser el número del anunciante")
+    if google_ads and not google_ads.isdigit():
+        errors.append("google_ads debe ser el ID de cliente de Google Ads (por ejemplo 123-456-7890)")
     if meta_ads and not meta_ads.isdigit():
         errors.append("meta_ads debe ser el número de la cuenta publicitaria (por ejemplo 1234567890)")
-    if (meta_ads or chatgpt_ads) and mode == "competitor":
+    if (meta_ads or chatgpt_ads or tiktok_ads or google_ads) and mode == "competitor":
         errors.append("competitor: las cuentas publicitarias solo existen para sitios propios o con acceso del cliente")
     if search_console and mode == "competitor":
         errors.append("competitor: Search Console solo existe para sitios propios o con acceso del cliente")
@@ -190,6 +198,8 @@ def parse_config(raw: Any) -> ClientConfig:
         search_console=search_console,
         meta_ads=meta_ads,
         chatgpt_ads=chatgpt_ads,
+        tiktok_ads=tiktok_ads,
+        google_ads=google_ads,
     )
 
 

@@ -45,7 +45,8 @@ def book_for_web(book: dict) -> dict:
     return {name: {"rows": _objs(t), "total": len(t.get("rows", []))} for name, t in book.get("tabs", {}).items()}
 
 
-ADS_KEYS = {"meta": ("meta_ads.key", "META_ADS_TOKEN"), "chatgpt": ("chatgpt_ads.key", "CHATGPT_ADS_KEY")}   # credenciales de pauta (solo lectura)
+ADS_KEYS = {"meta": ("meta_ads.key", "META_ADS_TOKEN"), "chatgpt": ("chatgpt_ads.key", "CHATGPT_ADS_KEY"),
+            "tiktok": ("tiktok_ads.key", "TIKTOK_ADS_TOKEN")}   # credenciales de pauta (solo lectura)
 
 
 def apply_env(ws: LocalWorkspace) -> None:
@@ -60,6 +61,12 @@ def apply_env(ws: LocalWorkspace) -> None:
         os.environ["BING_API_KEY"] = bkey.read_text(encoding="utf-8").strip()
     else:
         os.environ.pop("BING_API_KEY", None)
+    gads = _read_json(ws.root / "google_ads.json", {})
+    for k, env in (("developer_token", "GOOGLE_ADS_DEVELOPER_TOKEN"), ("login_customer_id", "GOOGLE_ADS_LOGIN_CUSTOMER_ID")):
+        if isinstance(gads, dict) and gads.get(k):
+            os.environ[env] = str(gads[k])
+        else:
+            os.environ.pop(env, None)
     for fname, env in ADS_KEYS.values():
         akey = ws.root / fname
         if akey.exists():
@@ -332,6 +339,29 @@ def make_handler(ws: LocalWorkspace, runner: Runner, token: str, port: int, jobs
                 if not jobs.start("google", connect):
                     return self._json(409, {"error": "Ya hay una conexión en curso."})
                 return self._json(200, {"started": True})
+            if path == "/api/google_ads/connect":
+                from seo_auditor.gsc_oauth import TokenStore
+                base = TokenStore(ws.root).load() or {}
+                cid = str(data.get("client_id", "")).strip() or base.get("client_id", "")
+                sec = str(data.get("client_secret", "")).strip() or base.get("client_secret", "")
+                if not cid or len(cid) > 300 or len(sec) > 300:
+                    return self._json(400, {"error": "Conectá primero Google (Search Console) o pegá el ID de cliente de Google."})
+
+                def connect_ads():
+                    from seo_auditor import ads as ads_mod
+                    from seo_auditor.gsc_oauth import authorize
+                    rt = authorize(cid, sec, webbrowser.open, scope=ads_mod.ADS_SCOPE)
+                    TokenStore(ws.root, "google_ads_oauth.json").save(cid, sec, rt)
+                    _forget_test(ws, "google_ads")
+                    return True, "Google Ads conectado."
+                if not jobs.start("google ads", connect_ads):
+                    return self._json(409, {"error": "Ya hay una conexión en curso."})
+                return self._json(200, {"started": True})
+            if path == "/api/google_ads/disconnect":
+                from seo_auditor.gsc_oauth import TokenStore
+                TokenStore(ws.root, "google_ads_oauth.json").delete()
+                _forget_test(ws, "google_ads")
+                return self._json(200, {"ok": True})
             if path == "/api/google/disconnect":
                 from seo_auditor.gsc_oauth import TokenStore
                 TokenStore(ws.root).delete()
@@ -339,7 +369,7 @@ def make_handler(ws: LocalWorkspace, runner: Runner, token: str, port: int, jobs
                 return self._json(200, {"ok": True})
             if path == "/api/connections/test":
                 which = str(data.get("which", ""))
-                if which not in ("psi", "google", "bing", "meta", "chatgpt"):
+                if which not in ("psi", "google", "bing", "meta", "chatgpt", "tiktok", "google_ads"):
                     return self._json(400, {"error": "conexión desconocida"})
                 apply_env(ws)
                 if not jobs.start(f"prueba {which}", lambda: _test_connection(ws, which)):
@@ -409,6 +439,21 @@ def make_handler(ws: LocalWorkspace, runner: Runner, token: str, port: int, jobs
                     path.unlink(missing_ok=True)
                     os.environ.pop("BING_API_KEY", None)
                 _forget_test(ws, "bing")
+            if "google_ads_dev_token" in d or "google_ads_login_id" in d:
+                gads = _read_json(ws.root / "google_ads.json", {})
+                gads = gads if isinstance(gads, dict) else {}
+                if "google_ads_dev_token" in d:
+                    tok = str(d["google_ads_dev_token"] or "").strip()
+                    if len(tok) > 100 or any(c.isspace() for c in tok):
+                        return self._json(400, {"error": "El developer token no parece válido."})
+                    gads["developer_token"] = tok
+                if "google_ads_login_id" in d:
+                    lid = str(d["google_ads_login_id"] or "").strip().replace("-", "")
+                    if lid and not lid.isdigit():
+                        return self._json(400, {"error": "El ID de la cuenta administradora debe ser un número (con o sin guiones)."})
+                    gads["login_customer_id"] = lid
+                _write_json(ws.root / "google_ads.json", {k: v for k, v in gads.items() if v})
+                _forget_test(ws, "google_ads")
             for which, (fname, env) in ADS_KEYS.items():
                 if f"{which}_ads_key" in d:
                     secret = str(d[f"{which}_ads_key"] or "").strip()
@@ -435,7 +480,8 @@ def make_handler(ws: LocalWorkspace, runner: Runner, token: str, port: int, jobs
                 "search_console": str(d.get("search_console", "")).strip()[:200],
                 "pagespeed": "TRUE" if d.get("pagespeed", True) else "FALSE",
                 "meta_ads": str(d.get("meta_ads", "")).strip().replace("act_", "")[:30],
-                "chatgpt_ads": "TRUE" if d.get("chatgpt_ads") else ""})
+                "chatgpt_ads": "TRUE" if d.get("chatgpt_ads") else "",
+                "tiktok_ads": str(d.get("tiktok_ads", "")).strip()[:30], "google_ads": str(d.get("google_ads", "")).strip().replace("-", "")[:20]})
             if row["modo"] not in MODES:
                 return self._json(400, {"error": "el modo debe ser own, client o competitor"})
             ents = parse_clients(CLIENTES_HEADER, [[row[c] for c in CLIENTES_HEADER]], require_sheet=False)
@@ -499,6 +545,21 @@ def _test_connection(ws: LocalWorkspace, which: str) -> tuple[bool, str]:
                 raise RuntimeError("No hay clave guardada.")
             PsiClient(key, timeout=90, retries=0).lab("https://example.com/")
             ok, msg = True, "La clave funciona: PageSpeed respondió."
+        elif which == "google_ads":
+            from seo_auditor import ads as ads_mod
+            from seo_auditor.gsc_oauth import TokenStore
+            store = TokenStore(ws.root, "google_ads_oauth.json")
+            if store.load() is None:
+                raise RuntimeError("Google Ads no está conectado.")
+            gads = _read_json(ws.root / "google_ads.json", {})
+            try:
+                ids = ads_mod.GoogleAdsClient(ads_mod.OAuthAccess(store), (gads or {}).get("developer_token", ""),
+                                              (gads or {}).get("login_customer_id", ""), timeout=30).accessible()
+            except ads_mod.AdsError as exc:
+                raise RuntimeError(str(exc)) from None
+            ok = True
+            msg = ("Conectado. Cuentas de Google Ads a las que llega: " + ", ".join(ids[:8]) + (" …" if len(ids) > 8 else "")
+                   if ids else "Conectado, pero esta cuenta de Google no tiene acceso a cuentas de Google Ads.")
         elif which in ADS_KEYS:
             from seo_auditor import ads as ads_mod
             path = ws.root / ADS_KEYS[which][0]
@@ -506,7 +567,13 @@ def _test_connection(ws: LocalWorkspace, which: str) -> tuple[bool, str]:
             if not secret:
                 raise RuntimeError("No hay credencial guardada.")
             try:
-                if which == "meta":
+                if which == "tiktok":
+                    adv = next((c.get("tiktok_ads", "") for c in _read_clientes(ws) if c.get("tiktok_ads")), "")
+                    if not adv:
+                        raise RuntimeError("Para probar, cargá el número de anunciante de TikTok en algún sitio (botón + Sitio).")
+                    ads_mod.TikTokAdsClient(secret, timeout=30).advertisers_ping(adv)
+                    msg = f"El token funciona: TikTok respondió para el anunciante {adv}."
+                elif which == "meta":
                     accts = ads_mod.MetaAdsClient(secret, timeout=30).accounts()
                     shown = ", ".join(f"{a['name'] or 'sin nombre'} ({a['id']})" for a in accts[:6])
                     msg = ("Token válido. Cuentas publicitarias a las que llega: " + shown + (" …" if len(accts) > 6 else "")
@@ -553,7 +620,8 @@ def _settings(ws: LocalWorkspace) -> dict:
     return {"programacion": _read_json(ws.root / "programacion.json", {"enabled": False}),
             "navegador": browser.installed(ws.root), "navegador_usado": browser.available(ws.root), "google": TokenStore(ws.root).load() is not None,
             "psi": (ws.root / "pagespeed.key").exists(), "bing": (ws.root / "bing.key").exists(),
-            "meta": (ws.root / "meta_ads.key").exists(), "chatgpt": (ws.root / "chatgpt_ads.key").exists(), "dias": scheduler.DAYS,
+            "meta": (ws.root / "meta_ads.key").exists(), "chatgpt": (ws.root / "chatgpt_ads.key").exists(),
+            "tiktok": (ws.root / "tiktok_ads.key").exists(), "google_ads": (ws.root / "google_ads_oauth.json").exists(), "dias": scheduler.DAYS,
             "conexiones": _conexiones(ws)}
 
 

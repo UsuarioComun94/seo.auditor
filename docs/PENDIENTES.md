@@ -25,3 +25,8 @@ Ante cualquier fallo, copiá el mensaje tal como aparece: con eso se corrige sin
 
 - Conectar un token real de Meta (permiso ads_read) y una clave real de ChatGPT Ads y probar. Si ChatGPT Ads responde con otra forma de datos, avisar para ajustar el lector.
 - Decidir con cada cliente su CPA máximo y su margen: hoy las acciones de pauta no pueden juzgar rentabilidad sin ese dato.
+
+## TikTok y Google Ads (v0.11.0)
+
+- Probar con un token real de TikTok y con una conexión real de Google Ads. Si Google pide developer token o nivel de acceso (Explorer/Basic), avisar el mensaje exacto para ajustar.
+- LinkedIn Ads necesita que solicites acceso a la Advertising API: sin eso no se puede construir.

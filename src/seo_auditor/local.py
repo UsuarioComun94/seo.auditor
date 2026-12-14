@@ -22,7 +22,7 @@ from pathlib import Path
 from .sheets import PublishError
 
 CLIENTES_HEADER = ["nombre", "dominio", "modo", "autorizado", "max_urls", "delay_seconds", "render_js",
-                   "comparar_googlebot", "robots_url", "search_console", "pagespeed", "activo", "notas", "meta_ads", "chatgpt_ads"]
+                   "comparar_googlebot", "robots_url", "search_console", "pagespeed", "activo", "notas", "meta_ads", "chatgpt_ads", "tiktok_ads", "google_ads"]
 
 
 def safe_name(name: str) -> str:
