@@ -84,6 +84,7 @@ class CrawlResult:
     sitemap_urls: list[str] = field(default_factory=list)
     robots_url: str = ""
     robots_status: int = 0
+    sitemap_lastmod: int = 0             # URLs del sitemap que traen <lastmod>
     robots_text: str = ""                # robots.txt tal cual (tope 50 000 caracteres)
     ai_bots: list = field(default_factory=list)   # matriz de bots de IA (geo.ai_bot_matrix)
     robots_blocks_all: bool = False      # robots.txt con "Disallow: /" para todos los bots

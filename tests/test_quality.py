@@ -147,3 +147,15 @@ def test_site_level_https_hsts_cert_and_robots_sitemap():
     assert not any(r in ("TECH-016", "TECH-017", "TECH-018") for r, _ in got)
     assert ("TECH-017", BASE) in _run([ok], cert_days=-1)
     assert not any(r == "TECH-017" for r, _ in _run([ok], cert_days=None))
+
+
+def test_robots_syntax_sitemap_lastmod_and_hreflang_self_and_codes():
+    pages = [_page("a", hreflang=[("en", BASE + "en/a")]), _page("b", hreflang=[("es_AR", BASE + "b"), ("es-AR", BASE + "b")]),
+             _page("c", hreflang=[("x-default", BASE + "c"), ("es-AR", BASE + "c")])]
+    got = _run(pages, robots_status=200, robots_url=BASE + "robots.txt", robots_text="User-agent: *\nDisallow: /x\nNoindex: /y\nSitemap: https://x.com/s.xml\n",
+               sitemap_urls=[BASE + str(i) for i in range(6)], sitemap_lastmod=0)
+    assert ("TECH-019", BASE + "robots.txt") in got and ("TECH-020", BASE + "0") in got
+    assert ("INT-002", BASE + "a") in got and ("INT-003", BASE + "b") in got
+    assert not any(r in ("INT-002", "INT-003") and u == BASE + "c" for r, u in got)
+    ok = _run(pages[2:], robots_status=200, robots_url=BASE + "robots.txt", robots_text="User-agent: *\nDisallow: /x\n", sitemap_urls=[BASE + str(i) for i in range(6)], sitemap_lastmod=6)
+    assert not any(r in ("TECH-019", "TECH-020") for r, _ in ok)

@@ -135,3 +135,11 @@ Los mismos datos se guardan en las pestañas «Acciones» y «Cambios» de la pl
 - Nuevas acciones de Google: impresiones de búsqueda perdidas por presupuesto (30% o más) o por ranking (40% o más), solo si hay conversiones registradas.
 - En GitHub Actions: secretos `TIKTOK_ADS_TOKEN` y, para Google, `GOOGLE_ADS_CLIENT_ID`, `GOOGLE_ADS_CLIENT_SECRET`, `GOOGLE_ADS_REFRESH_TOKEN` (más `GOOGLE_ADS_DEVELOPER_TOKEN` y `GOOGLE_ADS_LOGIN_CUSTOMER_ID` si corresponde).
 - **Sin verificar contra cuentas reales.** La forma de la respuesta de TikTok y la cabecera `Access-Token` salen de su SDK oficial, no de una prueba. La documentación de Google Ads se contradice sobre el developer token (dice que se retiró, pero lo sigue listando como cabecera); la app lo envía solo si lo cargás.
+
+## Cuatro reglas nuevas de rastreo (v0.11.1)
+
+- **TECH-019**: líneas de robots.txt que Google ignora (directivas desconocidas o «noindex:»).
+- **TECH-020**: sitemap con 5 o más URLs y ninguna con `lastmod`.
+- **INT-002** (media): páginas con hreflang que no se incluyen a sí mismas.
+- **INT-003**: códigos de hreflang inválidos (por ejemplo `es_AR`).
+- Siguen pendientes: variantes con y sin www / barra final, y las métricas GEO de párrafo de respuesta directa y consistencia de datos de la empresa.

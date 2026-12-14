@@ -55,6 +55,10 @@ RECOMMENDATIONS = {
     "TECH-015": "Reducir el HTML: sacar CSS y JavaScript en línea, paginar listados enormes, quitar datos repetidos.",
     "TECH-016": "Agregar la cabecera Strict-Transport-Security en el servidor o CDN, una vez confirmado que todo el sitio funciona por HTTPS.",
     "TECH-017": "Renovar el certificado ya (en la mayoría de los hostings es un botón) y activar la renovación automática.",
+    "TECH-019": "Dejar en robots.txt solo User-agent, Allow, Disallow, Sitemap y Crawl-delay; para sacar una página de Google usar la etiqueta noindex en la página.",
+    "TECH-020": "Hacer que el sitemap incluya <lastmod> con la fecha real de la última modificación de cada página (la mayoría de los CMS tienen un ajuste para eso).",
+    "INT-002": "Agregar en cada página una línea hreflang que apunte a sí misma, además de las de las otras versiones.",
+    "INT-003": "Usar códigos ISO: idioma en minúsculas (es), opcionalmente con país en mayúsculas separado por guion (es-AR), o x-default.",
     "TECH-018": "Agregar una línea «Sitemap: https://tu-dominio/sitemap.xml» al final de robots.txt.",
     "ONP-006": "Agregar un atributo alt descriptivo (o alt vacío si la imagen es decorativa).",
 }
@@ -231,6 +235,22 @@ def _gsc_checks(em: "_Emitter", result: CrawlResult, pages: dict, scope) -> None
                 em.add("GSC-003", r["key"], f"{r['impressions']} impresiones entre {window}; el crawl no la encontró")
 
 
+_HREFLANG_OK = re.compile(r"^(x-default|[a-z]{2,3}(-[A-Za-z]{4})?(-([A-Z]{2}|[0-9]{3}))?)$")
+_ROBOTS_KNOWN = {"user-agent", "allow", "disallow", "sitemap", "crawl-delay", "host", "clean-param"}
+
+
+def _robots_unknown(text: str) -> list[str]:
+    out = []
+    for raw in text.splitlines():
+        line = raw.split("#", 1)[0].strip()
+        if not line:
+            continue
+        key = line.split(":", 1)[0].strip().lower() if ":" in line else ""
+        if key not in _ROBOTS_KNOWN:
+            out.append(line)
+    return out
+
+
 def run_checks(result: CrawlResult, rules: dict[str, Rule], scope: Scope | None = None) -> list[Issue]:
     scope = scope or Scope(result.domain)
     em = _Emitter(rules, result.mode)
@@ -366,6 +386,21 @@ def run_checks(result: CrawlResult, rules: dict[str, Rule], scope: Scope | None 
             em.add("TECH-016", root.url, "la portada no envía Strict-Transport-Security")
         if result.robots_status == 200 and "sitemap:" not in result.robots_text.lower():
             em.add("TECH-018", result.robots_url, "robots.txt sin línea Sitemap")
+
+    if result.mode in ("own", "client"):
+        if result.robots_status == 200:
+            bad = _robots_unknown(result.robots_text)
+            if bad:
+                em.add("TECH-019", result.robots_url, f"{len(bad)} línea(s) que Google ignora, por ejemplo «{bad[0][:60]}»")
+        if len(result.sitemap_urls) >= 5 and result.sitemap_lastmod == 0:
+            em.add("TECH-020", result.sitemap_urls[0], f"{len(result.sitemap_urls)} URLs en el sitemap y ninguna con lastmod")
+    for p in pages.values():
+        if p.is_content_page and p.hreflang and not _is_alias(p, pages):
+            if not any(canon_key(normalize_url(h)) == canon_key(p.url) for _, h in p.hreflang):
+                em.add("INT-002", p.url, "declara hreflang pero no se incluye a sí misma")
+            wrong = [l for l, _ in p.hreflang if not _HREFLANG_OK.match(l)]
+            if wrong:
+                em.add("INT-003", p.url, f"código hreflang inválido: «{wrong[0]}»")
 
     by_desc: dict[str, list[str]] = defaultdict(list)
     for p in pages.values():

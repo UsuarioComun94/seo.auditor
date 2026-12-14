@@ -137,6 +137,9 @@ class Crawler:
                         queue.append(target)
                     else:
                         urls.append(target)
+                        parent = next((u for u in root.iter() if loc in list(u)), None)
+                        if parent is not None and any(c.tag.lower().endswith("lastmod") and (c.text or "").strip() for c in parent):
+                            self.result.sitemap_lastmod += 1
         in_scope = [u for u in dict.fromkeys(urls) if self.scope.contains(u)]
         dropped = len(set(urls)) - len(in_scope)
         if dropped:

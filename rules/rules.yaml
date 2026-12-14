@@ -689,3 +689,35 @@ rules:
     modes: [own, client]
     phase: 1
     description: "robots.txt no declara dónde está el sitemap (línea Sitemap:)."
+  - id: TECH-019
+    name: robots_syntax
+    category: technical
+    severity: low
+    hat: white
+    modes: [own, client]
+    phase: 1
+    description: "robots.txt con líneas que Google ignora (directivas desconocidas o «noindex:», que ya no funciona): el bloqueo que creés tener puede no estar aplicándose."
+  - id: TECH-020
+    name: sitemap_no_lastmod
+    category: technical
+    severity: low
+    hat: white
+    modes: [own, client]
+    phase: 1
+    description: "Ninguna URL del sitemap trae fecha de modificación (lastmod): Google no puede priorizar qué re-rastrear primero."
+  - id: INT-002
+    name: hreflang_no_self
+    category: international
+    severity: medium
+    hat: white
+    modes: [own, client, competitor]
+    phase: 2
+    description: "La página declara hreflang pero no se incluye a sí misma: Google puede ignorar el conjunto de versiones por idioma."
+  - id: INT-003
+    name: hreflang_invalid_code
+    category: international
+    severity: low
+    hat: white
+    modes: [own, client, competitor]
+    phase: 2
+    description: "Hreflang con un código de idioma o país inválido (por ejemplo «es-AR» bien, «es_AR» o «sp» mal): Google lo descarta."
