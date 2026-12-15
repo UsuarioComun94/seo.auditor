@@ -55,6 +55,10 @@ RECOMMENDATIONS = {
     "TECH-015": "Reducir el HTML: sacar CSS y JavaScript en línea, paginar listados enormes, quitar datos repetidos.",
     "TECH-016": "Agregar la cabecera Strict-Transport-Security en el servidor o CDN, una vez confirmado que todo el sitio funciona por HTTPS.",
     "TECH-017": "Renovar el certificado ya (en la mayoría de los hostings es un botón) y activar la renovación automática.",
+    "TECH-021": "Elegir una sola versión (con o sin www) y redirigir la otra con 301 a esa, incluyendo https.",
+    "TECH-022": "Redirigir con 301 una de las dos formas (con o sin barra final) a la otra, o declarar el canonical de la elegida.",
+    "GEO-007": "Empezar la página con una respuesta de 2 o 3 oraciones a la pregunta principal y recién después desarrollar.",
+    "GEO-008": "Unificar el nombre y el teléfono de la empresa en el schema, la portada, el pie y los perfiles externos (Google Business, redes).",
     "TECH-019": "Dejar en robots.txt solo User-agent, Allow, Disallow, Sitemap y Crawl-delay; para sacar una página de Google usar la etiqueta noindex en la página.",
     "TECH-020": "Hacer que el sitemap incluya <lastmod> con la fecha real de la última modificación de cada página (la mayoría de los CMS tienen un ajuste para eso).",
     "INT-002": "Agregar en cada página una línea hreflang que apunte a sí misma, además de las de las otras versiones.",
@@ -401,6 +405,16 @@ def run_checks(result: CrawlResult, rules: dict[str, Rule], scope: Scope | None 
             wrong = [l for l, _ in p.hreflang if not _HREFLANG_OK.match(l)]
             if wrong:
                 em.add("INT-003", p.url, f"código hreflang inválido: «{wrong[0]}»")
+
+    if result.mode in ("own", "client"):
+        hv = result.host_variant
+        if hv and hv.get("status") == 200:
+            em.add("TECH-021", hv["url"], "el host alternativo responde 200 sin redirigir a la versión elegida")
+        sv = result.slash_variant
+        if sv and sv.get("status") == 200:
+            canon = canon_key(sv["canonical"]) if sv.get("canonical") else ""
+            if canon not in (canon_key(sv["url"]), canon_key(sv["page"])) or not canon:
+                em.add("TECH-022", sv["url"], f"también responde 200 sin redirigir ni declarar canonical (duplica {sv['page']})")
 
     by_desc: dict[str, list[str]] = defaultdict(list)
     for p in pages.values():

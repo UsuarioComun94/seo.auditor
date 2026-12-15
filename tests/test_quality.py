@@ -159,3 +159,34 @@ def test_robots_syntax_sitemap_lastmod_and_hreflang_self_and_codes():
     assert not any(r in ("INT-002", "INT-003") and u == BASE + "c" for r, u in got)
     ok = _run(pages[2:], robots_status=200, robots_url=BASE + "robots.txt", robots_text="User-agent: *\nDisallow: /x\n", sitemap_urls=[BASE + str(i) for i in range(6)], sitemap_lastmod=6)
     assert not any(r in ("TECH-019", "TECH-020") for r, _ in ok)
+
+
+def test_parser_first_paragraph_after_h1_and_names():
+    long = "palabra " * 100
+    p = parse_html(f'<html><head><meta property="og:site_name" content="Acme SA"></head><body><nav><p>{long}</p></nav><h1>Guía de SEO</h1>'
+                   f'<p>Por Ana</p><p>{long}</p><p>corto uno dos tres cuatro cinco seis siete ocho</p></body></html>', BASE)
+    assert p.first_para_words == 100 and p.h1_text == "Guía de SEO" and p.og_site_name == "Acme SA"
+
+
+def test_geo_late_answer_and_entity_inconsistency():
+    import json as J
+    org = lambda n, t: f'{{"@type":"Organization","name":"{n}","telephone":"{t}"}}'
+    pages = [_page("", main_word_count=400, first_para_words=120, title="Acme", jsonld=[org("Acme SA", "+54 351 1234567")]),
+             _page("b", main_word_count=400, first_para_words=30, jsonld=[org("Acme Servicios", "+54 351 1234567")])]
+    got = _run(pages)
+    assert ("GEO-007", BASE) in got and ("GEO-007", BASE + "b") not in got and any(r == "GEO-008" for r, _ in got)
+    ok = _run([_page("", main_word_count=400, first_para_words=30, title="Acme SA | Inicio", jsonld=[org("Acme SA", "351 1234567")])])
+    assert not any(r in ("GEO-007", "GEO-008") for r, _ in ok)
+    bad = _run([_page("", title="Otra cosa", h1_text="Hola", jsonld=[org("Acme SA", "")])])
+    assert any(r == "GEO-008" for r, _ in bad)
+
+
+def test_host_and_slash_variants():
+    ok = _run([_page("")], host_variant={"url": "https://www.x.com/", "status": 301, "location": BASE},
+              slash_variant={"url": BASE + "a/", "status": 301, "canonical": "", "page": BASE + "a", "location": BASE + "a"})
+    assert not any(r in ("TECH-021", "TECH-022") for r, _ in ok)
+    got = _run([_page("")], host_variant={"url": "https://www.x.com/", "status": 200, "location": ""},
+               slash_variant={"url": BASE + "a/", "status": 200, "canonical": "", "page": BASE + "a"})
+    assert ("TECH-021", "https://www.x.com/") in got and ("TECH-022", BASE + "a/") in got
+    fine = _run([_page("")], slash_variant={"url": BASE + "a/", "status": 200, "canonical": BASE + "a", "page": BASE + "a"})
+    assert not any(r == "TECH-022" for r, _ in fine)

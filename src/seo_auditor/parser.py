@@ -72,6 +72,9 @@ class ParsedPage:
     has_viewport: bool = False
     og_title: bool = False
     og_image: bool = False
+    og_site_name: str = ""
+    h1_text: str = ""
+    first_para_words: int = 0       # palabras del primer párrafo de 8+ palabras después del H1 (fuera de menús y pies)
     script_flags: list = field(default_factory=list)       # patrones de ofuscación en scripts en línea
     js_redirects: list = field(default_factory=list)       # redirecciones JS a URLs absolutas
     js_referrer_redirect: bool = False                     # redirección que depende de document.referrer + buscador
@@ -93,6 +96,8 @@ class _Extractor(HTMLParser):
         self.out = ParsedPage()
         self._in_title = False
         self._in_jsonld = False
+        self._in_h1 = False
+        self._p_count: int | None = None
         self._stack: list[tuple[str, bool, bool, bool]] = []   # (tag, oculto, salta texto, boilerplate)
         self._anchor: list | None = None                         # [href, [texto], oculto] del <a> abierto
         self._hidden_parts: list[str] = []
@@ -139,6 +144,8 @@ class _Extractor(HTMLParser):
                 out.has_viewport = True
             elif a.get("property", "").lower() == "og:title" and a.get("content", "").strip():
                 out.og_title = True
+            elif a.get("property", "").lower() == "og:site_name" and not out.og_site_name:
+                out.og_site_name = a.get("content", "").strip()[:120]
             elif a.get("property", "").lower() == "og:image" and a.get("content", "").strip():
                 out.og_image = True
             elif name == "robots":
@@ -167,8 +174,14 @@ class _Extractor(HTMLParser):
                 out.heading_levels.append(int(tag[1]))
             if tag == "h1":
                 out.h1_count += 1
+                if out.h1_count == 1:
+                    self._in_h1 = True
             elif tag in ("h2", "h3"):
                 out.subheading_count += 1
+        elif tag == "p":
+            top = self._stack[-1] if self._stack else ("", False, False, False)
+            if out.h1_count and not out.first_para_words and not top[1] and not top[3]:
+                self._p_count = 0
         elif tag == "a":
             target = self._abs(a.get("href"))
             if target:
@@ -206,6 +219,12 @@ class _Extractor(HTMLParser):
             if self._stack[i][0] == tag:
                 del self._stack[i:]
                 break
+        if tag == "h1":
+            self._in_h1 = False
+        elif tag == "p" and self._p_count is not None:
+            if self._p_count >= 8:
+                self.out.first_para_words = self._p_count
+            self._p_count = None
         if tag == "title":
             self._in_title = False
         elif tag == "script":
@@ -223,7 +242,12 @@ class _Extractor(HTMLParser):
             if hidden:
                 self._hidden_parts.append(data)
             elif not boiler:
-                self.out.main_words.extend(w.lower() for w in _WORD_RE.findall(data))
+                found = _WORD_RE.findall(data)
+                self.out.main_words.extend(w.lower() for w in found)
+                if self._p_count is not None:
+                    self._p_count += len(found)
+                if self._in_h1 and len(self.out.h1_text) < 200:
+                    self.out.h1_text = (self.out.h1_text + " " + data).strip()
         if self._in_title and self.out.title is not None:
             self.out.title += data
         if self._in_jsonld and self.out.jsonld:

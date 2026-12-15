@@ -49,6 +49,9 @@ class PageRecord:
     html_bytes: int = 0                  # tamaño del HTML descargado (ya descomprimido)
     content_encoding: str = ""           # gzip, br, zstd… (vacío = sin compresión)
     hsts: bool = False                   # respondió Strict-Transport-Security
+    first_para_words: int = 0            # palabras del primer párrafo con texto, después del H1
+    h1_text: str = ""
+    og_site_name: str = ""
     has_og: bool = False                 # og:title y og:image presentes
     raw_word_count: int = 0              # palabras del HTML sin ejecutar JavaScript (solo si se renderizó)
     rendered_only: bool = False          # el texto principal solo existe tras ejecutar JavaScript
@@ -84,6 +87,8 @@ class CrawlResult:
     sitemap_urls: list[str] = field(default_factory=list)
     robots_url: str = ""
     robots_status: int = 0
+    host_variant: dict = field(default_factory=dict)    # {"url","status","location"} del host alternativo (www / sin www)
+    slash_variant: dict = field(default_factory=dict)   # {"url","status","canonical","page"} de la misma página con/sin barra final
     sitemap_lastmod: int = 0             # URLs del sitemap que traen <lastmod>
     robots_text: str = ""                # robots.txt tal cual (tope 50 000 caracteres)
     ai_bots: list = field(default_factory=list)   # matriz de bots de IA (geo.ai_bot_matrix)

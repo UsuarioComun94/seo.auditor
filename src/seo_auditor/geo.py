@@ -33,6 +33,7 @@ AI_BOTS = [
 ]
 SEARCH_BOTS = [b[0] for b in AI_BOTS if b[2] == "buscador" and b[0] != "Googlebot"]
 
+LATE_ANSWER_WORDS = 90
 LONG_WORDS = 600            # desde acá una página debería tener subtítulos
 NOSNIPPET_RE = re.compile(r"(?:^|[\s,])(nosnippet|max-snippet\s*:\s*0)(?:$|[\s,])", re.I)
 ARTICLE_RE = re.compile(r"^(Article|BlogPosting|NewsArticle|TechArticle)$")
@@ -133,6 +134,32 @@ def geo_signals(em, result: CrawlResult, pages: dict[str, PageRecord], is_alias)
             if any(ORG_RE.match(t) for t in _types(node)) and not node.get("sameAs"):
                 em.add("GEO-005", first.url, "Organization sin sameAs")
                 break
+
+    for p in content:
+        if p.main_word_count >= 300 and p.first_para_words > LATE_ANSWER_WORDS:
+            em.add("GEO-007", p.url, f"el primer párrafo tiene {p.first_para_words} palabras")
+
+    names: dict[str, str] = {}
+    phones: dict[str, str] = {}
+    for p in content:
+        for node in _jsonld_nodes(p.jsonld):
+            if any(ORG_RE.match(t) for t in _types(node)):
+                n = " ".join(str(node.get("name", "")).split())
+                if n:
+                    names.setdefault(n.casefold(), n)
+                ph = re.sub(r"\D", "", str(node.get("telephone", "")))
+                if len(ph) >= 7:
+                    phones.setdefault(ph[-8:], ph)
+    if len(names) > 1:
+        em.add("GEO-008", root, "nombres distintos en el schema: " + " / ".join(list(names.values())[:3]))
+    elif len(phones) > 1:
+        em.add("GEO-008", root, "teléfonos distintos en el schema: " + " / ".join(list(phones.values())[:3]))
+    elif first and first.is_content_page and len(names) == 1:
+        nm = next(iter(names))
+        seen = " ".join([first.title or "", first.h1_text, first.og_site_name]).casefold()
+        toks = [t for t in re.findall(r"\w+", nm) if len(t) > 2]
+        if toks and not any(t in seen for t in toks):
+            em.add("GEO-008", first.url, f"el schema dice «{names[nm]}» y ni el título, ni el H1 ni og:site_name lo mencionan")
 
     for p in content:
         if p.main_word_count >= LONG_WORDS and p.subheading_count == 0:

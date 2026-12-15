@@ -207,7 +207,8 @@ class Crawler:
                 rec.rendered_only = raw < 40 and rec.main_word_count >= 150 and rec.main_word_count >= 3 * max(raw, 1)
             rec.main_words = frozenset(parsed.main_words[:600])
             for attr in ("lang", "has_viewport", "script_flags", "js_redirects", "js_referrer_redirect",
-                         "hidden_iframes", "affiliate_no_rel", "cjk_ratio", "spam_words", "subheading_count", "visible_iframes", "heading_levels"):
+                         "hidden_iframes", "affiliate_no_rel", "cjk_ratio", "spam_words", "subheading_count", "visible_iframes", "heading_levels",
+                         "first_para_words", "h1_text", "og_site_name"):
                 setattr(rec, attr, getattr(parsed, attr))
             rec.has_og = parsed.og_title and parsed.og_image
             if parsed.refresh_url:
@@ -287,12 +288,37 @@ class Crawler:
         if self.cfg.mode in ("own", "client"):
             self._probe_soft_404()
             self._probe_search_referrer()
+            self._probe_variants()
         if self.cfg.mode != "competitor":
             self._check_externals()
         r.finished_at = _now()
         return r
 
     # ---------- sondeos de sitios propios o autorizados ----------
+    def _probe_variants(self) -> None:
+        """Pide el host alternativo (www / sin www) y la misma página con/sin barra final: si ambos responden 200 sin redirigir
+        ni declarar canonical, Google ve contenido duplicado. Son 2 pedidos en total."""
+        r = self.result
+        host = urlsplit(self.scope.origin).hostname or ""
+        alt = host[4:] if host.startswith("www.") else ("www." + host if host.count(".") == 1 else "")
+        if alt and urlsplit(self.scope.origin).port is None and is_public_host(alt):
+            res = self.fetcher.get(f"{self.scope.scheme}://{alt}/", read_body=False)
+            r.host_variant = {"url": f"{self.scope.scheme}://{alt}/", "status": res.status, "location": res.headers.get("location", "")}
+        def ok(p: PageRecord) -> bool:
+            parts = urlsplit(p.url)
+            last = parts.path.rstrip("/").rsplit("/", 1)[-1]
+            return p.is_content_page and p.url != self.scope.root and not parts.query and parts.path != "/" and "." not in last
+
+        sample = next((p for p in r.pages.values() if ok(p)), None)
+        if sample is not None:
+            path = urlsplit(sample.url).path
+            other = sample.url.replace(path, path.rstrip("/") if path.endswith("/") else path + "/", 1)
+            if other != sample.url:
+                res = self.fetcher.get(other)
+                canon = parse_html(res.text, other).canonical if res.status == 200 and res.text else None
+                r.slash_variant = {"url": other, "status": res.status, "canonical": canon or "", "page": sample.url,
+                                   "location": res.headers.get("location", "")}
+
     def _probe_soft_404(self) -> None:
         """Pide una URL que no existe: un sitio sano responde 404. Con 200 hay 'soft 404' (o un sitio que genera páginas)."""
         if self.result.platform in JS_RENDERED_PLATFORMS:

@@ -721,3 +721,35 @@ rules:
     modes: [own, client, competitor]
     phase: 2
     description: "Hreflang con un código de idioma o país inválido (por ejemplo «es-AR» bien, «es_AR» o «sp» mal): Google lo descarta."
+  - id: TECH-021
+    name: host_variant_duplicate
+    category: technical
+    severity: medium
+    hat: white
+    modes: [own, client]
+    phase: 1
+    description: "La versión con y sin www del sitio responden las dos con contenido, sin redirigir a una sola: Google puede indexar duplicados y repartir la autoridad."
+  - id: TECH-022
+    name: trailing_slash_duplicate
+    category: technical
+    severity: low
+    hat: white
+    modes: [own, client]
+    phase: 1
+    description: "La misma página responde con y sin barra final sin redirigir ni declarar canonical: dos URLs para el mismo contenido."
+  - id: GEO-007
+    name: late_direct_answer
+    category: geo
+    severity: low
+    hat: white
+    modes: [own, client]
+    phase: 1
+    description: "El primer párrafo después del título es muy largo (más de 90 palabras): los buscadores con IA suelen citar respuestas directas de 2 o 3 oraciones al comienzo."
+  - id: GEO-008
+    name: entity_inconsistent
+    category: geo
+    severity: low
+    hat: white
+    modes: [own, client]
+    phase: 1
+    description: "Los datos de la empresa no coinciden: el nombre en el schema difiere del de la portada, o hay más de un nombre o teléfono entre páginas. Los modelos de IA y Google desconfían de entidades inconsistentes."

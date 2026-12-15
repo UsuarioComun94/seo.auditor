@@ -142,4 +142,11 @@ Los mismos datos se guardan en las pestañas «Acciones» y «Cambios» de la pl
 - **TECH-020**: sitemap con 5 o más URLs y ninguna con `lastmod`.
 - **INT-002** (media): páginas con hreflang que no se incluyen a sí mismas.
 - **INT-003**: códigos de hreflang inválidos (por ejemplo `es_AR`).
-- Siguen pendientes: variantes con y sin www / barra final, y las métricas GEO de párrafo de respuesta directa y consistencia de datos de la empresa.
+
+## Variantes de URL y GEO del rastreo (v0.11.2)
+
+- **TECH-021** (media): el host alternativo (con o sin www) responde 200 sin redirigir. Se hace 1 pedido extra.
+- **TECH-022**: una página responde igual con y sin barra final, sin redirigir ni canonical. Se hace 1 pedido extra, sobre una sola página de muestra.
+- **GEO-007** (inferencia): primer párrafo después del H1 de más de 90 palabras en páginas de 300 o más palabras.
+- **GEO-008** (inferencia): nombre o teléfono de la empresa distintos entre páginas en el schema, o un nombre en el schema que ni el título, ni el H1 ni og:site_name mencionan.
+- Pendiente de la etapa C: planilla mensual de muestreo de citaciones en IA (requiere carga manual de consultas).
