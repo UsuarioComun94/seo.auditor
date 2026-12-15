@@ -150,3 +150,7 @@ Los mismos datos se guardan en las pestañas «Acciones» y «Cambios» de la pl
 - **GEO-007** (inferencia): primer párrafo después del H1 de más de 90 palabras en páginas de 300 o más palabras.
 - **GEO-008** (inferencia): nombre o teléfono de la empresa distintos entre páginas en el schema, o un nombre en el schema que ni el título, ni el H1 ni og:site_name mencionan.
 - Pendiente de la etapa C: planilla mensual de muestreo de citaciones en IA (requiere carga manual de consultas).
+
+## Guías de alta dentro de Conexiones (v0.11.3)
+
+Cada conexión tiene su «Cómo conseguirlo» con un enlace directo a la página oficial donde se hace el trámite. LinkedIn Ads y Google Analytics 4 tienen su tarjeta con la guía para dejar el acceso listo, aunque la app todavía no los lea.
