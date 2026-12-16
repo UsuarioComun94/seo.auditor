@@ -15,7 +15,7 @@ MAX_REDIRECT_HOPS = 10
 IFRAME_MAX_WORDS = 80
 _MEDIA_EMBED_RE = re.compile(
     r"youtube(?:-nocookie)?\.com|youtu\.be|vimeo\.com|google\.[a-z.]+/maps|maps\.google|recaptcha|spotify\.com|"
-    r"soundcloud\.com|calendly\.com|gstatic\.com|facebook\.com/plugins|instagram\.com/p/|tiktok\.com|player\.", re.I)
+    r"soundcloud\.com|calendly\.com|gstatic\.com/(?!atari/embeds)|facebook\.com/plugins|instagram\.com/p/|tiktok\.com|player\.", re.I)
 
 RECOMMENDATIONS = {
     "TECH-001": "Corregir o quitar el enlace, o redirigir la URL rota (301) a su equivalente más cercano.",
@@ -36,7 +36,7 @@ RECOMMENDATIONS = {
     "ONP-003": "Agregar una meta description única que resuma la página.",
     "ONP-004": "Agregar un H1 que describa el tema de la página.",
     "ONP-005": "Dejar un único H1 y usar H2/H3 para el resto.",
-    "ONP-007": "El texto de esta página casi no existe: su contenido está dentro de un iframe, y Google lo asocia a la dirección del iframe, no a esta página. Pasá ese contenido a texto y encabezados de la propia página (en Google Sites, usá bloques de texto en vez de incrustar otra página o documento).",
+    "ONP-007": "El texto de esta página casi no existe: su contenido está dentro de un iframe, y Google lo asocia a la dirección del iframe, no a esta página. Pasá ese contenido a texto y encabezados de la propia página (en Google Sites, usá bloques de texto y títulos del editor en vez de «Insertar → Incorporar código», de una página o de un documento incrustado).",
     "ONP-008": "Reescribir el title: entre 15 y 65 caracteres, con la búsqueda principal al comienzo y el beneficio después.",
     "ONP-009": "Reescribir la meta description: entre 50 y 175 caracteres, que responda lo que busca la persona y la invite a entrar.",
     "ONP-010": "Dar a cada página una meta description propia; si no se puede escribir una, mejor dejarla vacía y que Google arme el extracto.",

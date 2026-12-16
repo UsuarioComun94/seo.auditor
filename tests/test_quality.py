@@ -190,3 +190,11 @@ def test_host_and_slash_variants():
     assert ("TECH-021", "https://www.x.com/") in got and ("TECH-022", BASE + "a/") in got
     fine = _run([_page("")], slash_variant={"url": BASE + "a/", "status": 200, "canonical": BASE + "a", "page": BASE + "a"})
     assert not any(r == "TECH-022" for r, _ in fine)
+
+
+def test_google_sites_custom_embed_counts_as_hidden_content_but_media_does_not():
+    sites = "https://www.gstatic.com/atari/embeds/6b9abc/embed.html"
+    got = _run([_page("", main_word_count=15, visible_iframes=[sites])])
+    assert ("ONP-007", BASE) in [(r, u) for r, u in got] or any(r == "ONP-007" for r, _ in got)
+    media = _run([_page("", main_word_count=15, visible_iframes=["https://www.youtube.com/embed/x", "https://www.gstatic.com/recaptcha/api2/x"])])
+    assert not any(r == "ONP-007" for r, _ in media)
