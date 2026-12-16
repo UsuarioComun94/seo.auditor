@@ -129,6 +129,9 @@ class _Extractor(HTMLParser):
             if src and (self._stack[-1][1] or tiny):
                 out.hidden_iframes.append(src)
             if src and not (self._stack[-1][1] or tiny) and len(out.visible_iframes) < 10:
+                label = (a.get("title", "") + " " + a.get("aria-label", "")).lower()
+                if "gstatic.com/atari/embeds" in src and re.search(r"insertad|incrust|embed|personaliz|custom", label):
+                    src += "#sites-embed"        # código incrustado por la persona en Google Sites (no un marco interno de Sites)
                 out.visible_iframes.append(src)
             if src:
                 out.resources.append(src)

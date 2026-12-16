@@ -193,8 +193,14 @@ def test_host_and_slash_variants():
 
 
 def test_google_sites_custom_embed_counts_as_hidden_content_but_media_does_not():
-    sites = "https://www.gstatic.com/atari/embeds/6b9abc/embed.html"
+    sites = "https://www.gstatic.com/atari/embeds/6b9abc/embed.html#sites-embed"
     got = _run([_page("", main_word_count=15, visible_iframes=[sites])])
     assert ("ONP-007", BASE) in [(r, u) for r, u in got] or any(r == "ONP-007" for r, _ in got)
     media = _run([_page("", main_word_count=15, visible_iframes=["https://www.youtube.com/embed/x", "https://www.gstatic.com/recaptcha/api2/x"])])
     assert not any(r == "ONP-007" for r, _ in media)
+
+
+def test_parser_marks_sites_custom_embed_only_when_labeled():
+    mk = lambda lbl: parse_html(f'<body><iframe src="https://www.gstatic.com/atari/embeds/abc/x.html" title="{lbl}"></iframe></body>', BASE)
+    assert mk("Elemento insertado personalizado").visible_iframes[0].endswith("#sites-embed")
+    assert not mk("Frame interno").visible_iframes[0].endswith("#sites-embed")
