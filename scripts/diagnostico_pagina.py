@@ -36,9 +36,11 @@ def main() -> int:
         print(__doc__)
         return 2
     from playwright.sync_api import sync_playwright
+    from seo_auditor.render import Renderer
     url = sys.argv[1]
     with sync_playwright() as pw:
-        br = pw.chromium.launch()
+        br, motor = Renderer("seo-auditor-diagnostico")._launch(pw)   # Chromium, o Edge/Chrome si no está instalado
+        print(f"Navegador usado: {motor}")
         page = br.new_page(viewport={"width": 1280, "height": 900})
         page.goto(url, wait_until="networkidle", timeout=45000)
         page.wait_for_timeout(2500)
