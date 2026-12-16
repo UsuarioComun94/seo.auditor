@@ -443,7 +443,7 @@ def build_actions(result: CrawlResult, issues: list[Issue], previous=None, chang
         recs = _recommendation(rule_id)
         traffic = f" · {clicks} clics en esas URLs ({clicks * 100 // max(total_clicks, 1)}% del total)" if clicks else ""
         rule = _rules().get(rule_id)
-        what = (rule.description.split(":")[0].rstrip(".")[:110] if rule else rule_id)
+        what = _TITLE_OVERRIDE.get(rule_id) or (_short_title(rule.description) if rule else rule_id)
         b.add(f"R-{rule_id}", p, area, f"{what} ({rule_id}, {len(set(urls))} URL" + ("s" if len(set(urls)) != 1 else "") + ")",
               f"{sample.detail[:160]}{traffic}",
               "Hecho: detectado por el crawl." + (" Es una señal de compromiso o de riesgo, no una prueba: confirmarla a mano." if sample.hat == "signal" else ""),
@@ -452,6 +452,24 @@ def build_actions(result: CrawlResult, issues: list[Issue], previous=None, chang
     order = {p: n for n, p in enumerate(PRIORITIES)}
     b.items.sort(key=lambda a: (order[a["prioridad"]], -a["clics_en_juego"], a["id"]))
     return b.items
+
+
+_TITLE_OVERRIDE = {
+    "ONP-015": "Páginas sin etiquetas Open Graph (se ven mal al compartirlas)",
+    "ONP-008": "Title demasiado largo o demasiado corto",
+    "ONP-009": "Meta description demasiado larga o demasiado corta",
+    "PERF-005": "Respuesta del servidor lenta (TTFB)",
+    "RSK-001": "Texto oculto por CSS",
+    "ATK-003": "Página que redirige a un dominio externo no confiable",
+}
+
+
+def _short_title(description: str) -> str:
+    """Primera frase de la descripción de la regla, sin paréntesis cortados a la mitad."""
+    t = description.split(":")[0].split(". ")[0].rstrip(".")[:110]
+    if t.count("(") > t.count(")"):
+        t = t[: t.rindex("(")].rstrip()
+    return t
 
 
 _RULES_CACHE: dict = {}

@@ -1102,7 +1102,7 @@ function searchDash(wb){
       b.append(sec("Páginas que reciben tráfico de Google (tocá una para filtrar)",perfTable(rows.slice().sort((a,b)=>b.c-a.c||b.i-a.i).slice(0,40),"Página",{page:true,click:"l"})));
       b.append(el("div",{class:"sdgrid"},sec("Páginas que mejoraron",movesTable(up,true)),sec("Páginas que empeoraron",movesTable(dn,true))));
       const top=rows.slice().sort((a,b)=>b.i-a.i).slice(0,25);
-      if(top.length)b.append(sec("Oportunidades: 25 páginas con más impresiones (más grande = mejor CTR)",sdBubbles(top),
+      if(top.length)b.append(sec(`Oportunidades: ${top.length===1?"la página con más impresiones":top.length+" páginas con más impresiones"} (más grande = mejor CTR)`,sdBubbles(top),
         el("div",{class:"note",text:"Mucha impresión y pocos clics = título o descripción que no convence, o posición baja."})));
       return b;
     },
@@ -1186,7 +1186,7 @@ function searchDash(wb){
       b.append(el("div",{class:"note",text:"Canibalización: dos o más de tus páginas compiten en Google por la misma búsqueda y se reparten las posiciones."}));
       b.append(rows.length?sec("Consultas con más de una página compitiendo",dataTable(["Consulta","Clics","Impr.","Pos.","Página principal","Qué hacer"],rows.map(r=>el("tr",{},
         el("td",{class:"url",title:r.consulta,text:r.consulta}),el("td",{class:"num",text:fmt(num(r.clics))}),el("td",{class:"num",text:fmt(num(r.impresiones))}),el("td",{class:"num",text:fmt(num(r.posicion),1)}),
-        el("td",{class:"num",title:r.pagina||"",text:r.pagina?sdShort(r.pagina):"—"}),el("td",{text:r.que_hacer||""}))),1)):el("div",{class:"empty",text:"No se detectó canibalización con los datos actuales."}));
+        el("td",{class:"num",title:r.pagina||"",text:r.pagina?String(r.pagina).split(" | ").map(sdShort).join("  ·  "):"—"}),el("td",{text:r.que_hacer||""}))),1)):el("div",{class:"empty",text:"No se detectó canibalización con los datos actuales."}));
       return b;
     }
   };
