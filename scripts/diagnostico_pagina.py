@@ -25,6 +25,20 @@ JS = r"""
   out.roles_heading = document.querySelectorAll("[role=heading]").length;
   out.enlaces = document.querySelectorAll("a[href]").length;
   out.iframes = document.querySelectorAll("iframe").length;
+  out.marcos = [...document.querySelectorAll("iframe")].map(f => {
+    const cadena = []; let e = f.parentElement;
+    while (e && e !== document.body && cadena.length < 8) {
+      const st = getComputedStyle(e);
+      cadena.push(e.tagName.toLowerCase() + (e.getAttribute("hidden") !== null ? "[hidden]" : "") +
+        (e.getAttribute("aria-hidden") ? "[aria-hidden=" + e.getAttribute("aria-hidden") + "]" : "") +
+        (e.getAttribute("style") ? "[style=" + e.getAttribute("style").slice(0, 60) + "]" : "") +
+        (st.display === "none" ? "{display:none}" : "") + (st.visibility === "hidden" ? "{visibility:hidden}" : ""));
+      e = e.parentElement;
+    }
+    const r = f.getBoundingClientRect();
+    return {src: (f.getAttribute("src") || "").slice(0, 120), ancho: Math.round(r.width), alto: Math.round(r.height),
+            atributos: f.getAttribute("width") + "x" + f.getAttribute("height"), ancestros: cadena};
+  });
   out.muestra = (document.body.innerText || "").replace(/\s+/g, " ").slice(0, 400);
   return out;
 }
@@ -54,6 +68,9 @@ def main() -> int:
     for k, v in info["zonas"].items():
         print(f"  {k:7} elementos={v['elementos']:3} palabras={v['palabras']}")
     print(f"  encabezados: {info['h']}  role=heading: {info['roles_heading']}  enlaces: {info['enlaces']}  iframes: {info['iframes']}")
+    for m in info["marcos"]:
+        print(f"  iframe {m['ancho']}x{m['alto']} (atributos {m['atributos']}) src={m['src']}")
+        print("    ancestros: " + " < ".join(m["ancestros"]))
     print(f"Muestra del texto: {info['muestra']}")
     if len(sys.argv) > 2:
         open(sys.argv[2], "w", encoding="utf-8").write(html)
