@@ -19,6 +19,7 @@ from collections import defaultdict
 
 from .gsc import expected_ctr
 from .models import CrawlResult, Issue
+from .platform import limit_for, load_platforms
 from .urls import canon_key
 
 PRIORITIES = ("P0", "P1", "P2", "P3")
@@ -242,7 +243,10 @@ def build_actions(result: CrawlResult, issues: list[Issue], previous=None, chang
     top_q = _top_query(result)
     total_clicks = sum(r["clicks"] for r in gpages.values()) or 0
     by_rule: dict[str, list[Issue]] = defaultdict(list)
+    platforms = load_platforms()
     for i in issues:
+        if limit_for(platforms, result.platform, i.rule_id):
+            continue  # no se proponen acciones que la plataforma no permite hacer
         by_rule[i.rule_id].append(i)
 
     def clicks_of(url: str) -> int:
@@ -275,7 +279,7 @@ def build_actions(result: CrawlResult, issues: list[Issue], previous=None, chang
 
     # X2: no indexadas según Google × calidad del contenido
     for i in by_rule.get("GSC-004", []):
-        why = url_issues(i.url, "ONP-013", "ONP-014")
+        why = url_issues(i.url, "ONP-007", "ONP-013", "ONP-014")
         page_clicks = clicks_of(i.url)
         if why:
             b.add(f"X-SEO-002:{canon_key(i.url)[-40:]}", "P1", "SEO", "Página del sitemap no indexada y con contenido flaco o repetido",
@@ -324,7 +328,7 @@ def build_actions(result: CrawlResult, issues: list[Issue], previous=None, chang
     near = []
     for key, gp in gpages.items():
         if 4 <= gp.get("position", 0) <= 15 and gp.get("impressions", 0) >= 200:
-            weak = url_issues(key, "ONP-013", "ONP-004", "ONP-008", "ONP-011", "ONP-016")
+            weak = url_issues(key, "ONP-007", "ONP-013", "ONP-004", "ONP-008", "ONP-011", "ONP-016")
             if weak:
                 near.append((gp["impressions"], gp, weak, top_q.get(key, "")))
     if near:
@@ -404,7 +408,7 @@ def build_actions(result: CrawlResult, issues: list[Issue], previous=None, chang
               "Diferencia entre el texto del HTML crudo y el renderizado (crawl).", "Si el texto ya está en el HTML: cerrar.", by_rule["GEO-002"][0].url and [by_rule["GEO-002"][0].url], 0)
     handled.add("GEO-002")
     if ai_pages:
-        weak = [(canon_key(k), ap) for k, ap in ai_pages.items() if url_issues(k, "GEO-004", "ONP-013", "ONP-004", "SCH-002")]
+        weak = [(canon_key(k), ap) for k, ap in ai_pages.items() if url_issues(k, "GEO-004", "ONP-007", "ONP-013", "ONP-004", "SCH-002")]
         if weak:
             b.add("X-GEO-003", "P2", "GEO", "Páginas que Google ya muestra con IA y tienen señales débiles",
                   f"{len(weak)} páginas con impresiones de IA y alertas on-page · clics IA: {sum(a['clicks'] for _, a in weak)}",

@@ -688,7 +688,7 @@ function issuesCard(wb,st,row){
     const rows=I.rows.filter(r=>(S.sev==="all"||r.severidad===S.sev)&&(S.estado==="all"||r.estado===S.estado)&&(!t||(r.url+" "+r.regla_id+" "+r.detalle).toLowerCase().includes(t)));
     rows.slice(0,60).forEach(r=>body.append(el("tr",{},
       el("td",{},el("span",{class:"tag "+r.severidad,text:(SEV.find(s=>s[0]===r.severidad)||[0,r.severidad])[1]})),
-      el("td",{text:r.regla_id}),el("td",{class:"url",title:r.url,text:r.url}),el("td",{text:r.detalle+(r.recomendacion?" — "+r.recomendacion:"")}),
+      el("td",{text:r.regla_id}),el("td",{class:"url",title:r.url,text:r.url}),el("td",{text:r.detalle+(r.arreglable_en_plataforma?" — No corregible, "+r.arreglable_en_plataforma:r.recomendacion?" — "+r.recomendacion:"")}),
       el("td",{},el("span",{class:"tag "+r.estado,text:r.estado})))));
     count.textContent=rows.length?`Mostrando ${Math.min(60,rows.length)} de ${rows.length}`:"Nada coincide con el filtro.";
   }

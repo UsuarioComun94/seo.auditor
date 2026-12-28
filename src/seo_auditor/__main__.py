@@ -31,7 +31,7 @@ from .fetcher import host_problem, is_public_host
 from .gsc import GscError, fetch as gsc_fetch, inspect_urls as gsc_inspect, pick_inspection_urls
 from .models import CrawlResult
 from .pagespeed import CruxClient, PsiClient, measure as measure_performance
-from .platform import load_platforms, platform_label
+from .platform import limit_for, load_platforms, platform_label
 from .report import build_tabs, count_by_severity, load_schema, new_run_id, write_local
 from .rules import load_rules
 from .score import DEFAULT_SCALE, compute_comparable_score, compute_score
@@ -206,9 +206,11 @@ def audit_site(cfg: ClientConfig, ctx: Context, *, publish: bool, upload_csv: bo
     scale = ctx.schema.get("score_scale", DEFAULT_SCALE)
     issues = run_checks(result, ctx.rules, Scope(cfg.domain))
     counts = count_by_severity(issues)
-    score = compute_score(issues, len(result.pages), weights, scale)
+    # El puntaje mide lo que se puede corregir; el comparable mide el sitio tal como está (no cambia por plataforma).
+    fixable = [i for i in issues if not limit_for(ctx.platforms, result.platform, i.rule_id)]
+    score = compute_score(fixable, len(result.pages), weights, scale)
     comparable = compute_comparable_score(issues, len(result.pages), weights, ctx.rules, scale)
-    paths = write_local(ctx.output_dir, result, issues, run_id, score=score)
+    paths = write_local(ctx.output_dir, result, issues, run_id, score=score, platforms=ctx.platforms)
     out.result, out.issues, out.score, out.comparable, out.counts = result, issues, score, comparable, counts
 
     print(f"\n{pre}Rastreadas {len(result.pages)} URLs ({crawler.fetcher.requests_made} pedidos)"
@@ -216,6 +218,8 @@ def audit_site(cfg: ClientConfig, ctx: Context, *, publish: bool, upload_csv: bo
     print(f"{pre}Plataforma: {platform_label(ctx.platforms, result.platform) if result.platform else 'no detectada'}")
     print(f"{pre}Issues: {counts['critical']} críticos, {counts['high']} altos, {counts['medium']} medios, {counts['low']} bajos")
     print(f"{pre}Puntaje: {score} (comparable: {comparable})")
+    if len(fixable) < len(issues):
+        print(f"{pre}No corregibles en esta plataforma (fuera del puntaje, no del comparable): {len(issues) - len(fixable)}")
     signals = [i for i in issues if i.hat == "signal"]
     print(f"{pre}Señales de riesgo (fuera del puntaje): {len(signals)}"
           + (" [" + ", ".join(f"{r}×{sum(1 for i in signals if i.rule_id == r)}" for r in sorted({i.rule_id for i in signals})) + "]" if signals else ""))

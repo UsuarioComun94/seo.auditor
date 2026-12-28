@@ -144,7 +144,7 @@ def test_platform_columns_in_tabs():
     assert tabs["Resumen"][0][SCHEMA["tabs"][1]["columns"].index("plataforma")] == "Google Sites"
     fix = {r[ICOLS.index("regla_id")]: r[ICOLS.index("arreglable_en_plataforma")] for r in tabs["Issues"]}
     assert fix["TECH-010"].startswith("limitado en Google Sites")
-    assert fix["ONP-003"] == ""   # sin dato: no se afirma que sea arreglable
+    assert fix["ONP-003"].startswith("limitado en Google Sites")
 
 
 # ---------- planilla en memoria: tres corridas seguidas ----------

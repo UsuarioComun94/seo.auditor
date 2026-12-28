@@ -352,7 +352,9 @@ def run_checks(result: CrawlResult, rules: dict[str, Rule], scope: Scope | None 
                 em.add("ONP-012", p.url, f"{len(nodim)} imágenes sin width y height, por ejemplo {nodim[0][:80]}")
             for fields_msg in geo_schema_gaps(p.jsonld):
                 em.add("SCH-002", p.url, fields_msg, fields_msg)
-            if p.main_word_count < THIN_WORDS and not p.rendered_only:
+            # Si ONP-007 ya marcó esta página, el texto flaco es el mismo problema: no se cobra dos veces.
+            in_iframe = any(i.rule_id == "ONP-007" and i.url == p.url for i in em.issues)
+            if p.main_word_count < THIN_WORDS and not p.rendered_only and not in_iframe:
                 em.add("ONP-013", p.url, f"{p.main_word_count} palabras de texto propio")
             if not p.has_og and result.mode in ("own", "client"):
                 em.add("ONP-015", p.url, "falta og:title u og:image")

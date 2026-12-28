@@ -13,6 +13,11 @@ platforms:
       TECH-008: "no se puede editar el canonical"
       TECH-009: "no se puede editar el canonical"
       TECH-010: "no se puede editar robots.txt"
+      TECH-015: "Google genera el HTML de la página; su peso no se controla"
+      TECH-016: "las cabeceras HTTP las define Google"
+      TECH-018: "no se puede editar robots.txt"
+      ONP-003: "el editor no tiene campo de meta description"
+      WHT-002: "no se puede agregar JSON-LD al código de la página (el código incrustado queda en un iframe)"
   github_pages:
     label: GitHub Pages
     limits: {}

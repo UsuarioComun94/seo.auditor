@@ -111,7 +111,11 @@ def build_tabs(result: CrawlResult, issues: list[Issue], run_id: str, csv_link: 
                        if status != "ok")
     nothing_crawled = not result.pages
     current_keys = {key for _, key, _, _ in annotated}
+    in_iframe = {i.url for i in white if i.rule_id == "ONP-007"}
     for prev in resolved_rows(current_keys, previous):
+        # ONP-013 queda absorbido por ONP-007 en la misma página: no se informa como resuelto.
+        if prev.get("regla_id") == "ONP-013" and prev.get("url") in in_iframe:
+            continue
         row = dict(prev)
         row["run_id"] = run_id
         if result.truncated or nothing_crawled or str(row.get("regla_id", "")).startswith(unmeasured):
@@ -284,7 +288,7 @@ def _write_csv(path: Path, header: list[str], rows: list[list]) -> None:
 
 
 def write_local(output_dir: str | Path, result: CrawlResult, issues: list[Issue], run_id: str,
-                score: float | None = None) -> dict[str, Path]:
+                score: float | None = None, platforms: dict | None = None) -> dict[str, Path]:
     """Escribe pages.csv, issues.csv y summary.json. Devuelve las rutas."""
     out = Path(output_dir) / result.name / run_id
     out.mkdir(parents=True, exist_ok=True)
@@ -300,9 +304,11 @@ def write_local(output_dir: str | Path, result: CrawlResult, issues: list[Issue]
          p.x_robots_tag, p.discovered_from, p.error]
         for p in result.pages.values()
     ]
-    issues_header = ["rule_id", "severity", "category", "hat", "url", "target", "detail", "issue_key"]
+    issues_header = ["rule_id", "severity", "category", "hat", "url", "target", "detail", "issue_key",
+                     "arreglable_en_plataforma"]
     issues_rows = [[i.rule_id, i.severity, i.category, i.hat, i.url, i.target, i.detail,
-                    issue_key(i.rule_id, i.url, i.target)] for i in issues]
+                    issue_key(i.rule_id, i.url, i.target),
+                    limit_for(platforms or {}, result.platform, i.rule_id)] for i in issues]
 
     paths = {"pages": out / "pages.csv", "issues": out / "issues.csv", "summary": out / "summary.json"}
     _write_csv(paths["pages"], pages_header, pages_rows)
