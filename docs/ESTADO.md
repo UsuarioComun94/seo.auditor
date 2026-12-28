@@ -3,7 +3,7 @@
 Para retomar en un chat nuevo. Leé este archivo y `docs/ROADMAP_ACCIONES.md` antes de tocar nada.
 
 ## Versión publicada
-- Última: **app-v0.11.7** (compilación y pruebas verdes; 350 pruebas). Repositorio `UsuarioComun94/seo.auditor`.
+- Última: **app-v0.12.0** (353 pruebas). Repositorio `UsuarioComun94/seo.auditor`.
 - Motor Python en `src/seo_auditor`, app local en `src/seo_auditor_app` (panel en `web/index.html`), reglas en `rules/rules.yaml`.
 
 ## Qué existe
@@ -15,13 +15,11 @@ Para retomar en un chat nuevo. Leé este archivo y `docs/ROADMAP_ACCIONES.md` an
 - `docs/GUIA_PRUEBAS.md`: qué debe probar Giovanni con sus cuentas reales.
 - `scripts/diagnostico_pagina.py`: mide el texto de una página renderizada y muestra sus iframes.
 
-## Problema abierto: sitio de Google Sites de Giovanni (probablemente resuelto, falta confirmar)
-Sitio `https://sites.google.com/view/juanponzio/home`, config local `clients/misitio.yaml`, modo `own`. Su texto está en un iframe de código incrustado (`gstatic.com/atari/embeds/.../intermediate-frame-minified.html`, visible, 1280x843), así que la página propia tiene solo 15-20 palabras y ningún encabezado.
-- Causa probable (inferencia): Sites inserta el iframe después de `networkidle`; el rastreador leía el HTML antes. Corregido en **0.11.7** (`Renderer.render` espera 1,5 s y baja la página una vez). Con una página local con iframe diferido, ahora lo ve.
-- Resultado real tras 0.11.7 (28/12): 1 medio y **9 bajos** (antes 8). El hallazgo de más podría ser ONP-007, pero **no se vio la lista**: confirmarlo con `Import-Csv` sobre `issues.csv` de la última carpeta de `salida\juanponzio`.
-- Si ONP-007 aparece: explicarle cómo pasar su contenido a bloques de texto y títulos del editor de Sites (usar el estilo de título para tener H1, escribir un título de página que diga qué hace) y volver a auditar para comparar.
-- Si no aparece: pedir el resultado de `python scripts/diagnostico_pagina.py <url> 2>&1 | clip` (con el entorno `(.venv)` activo) y revisar si el parser descarta el iframe (`_MEDIA_EMBED_RE` en `checks.py`, marca `#sites-embed` en `parser.py`).
-- Los demás hallazgos de ese sitio (HSTS, robots sin Sitemap, HTML de 1,4 MB, datos estructurados, meta description y Open Graph) son de la plataforma o probablemente no editables.
+## Google Sites (resuelto en 0.11.7 y 0.12.0)
+- El rastreador ya ve el iframe de código incrustado (ONP-007), confirmado en el sitio real.
+- 0.12.0: el puntaje excluye lo que la plataforma no permite corregir (`rules/platforms.yaml`); el comparable no cambia. ONP-013 no se suma cuando ya está ONP-007. Validación real: puntaje 60,7 (comparable 54,9), 5 hallazgos no corregibles.
+- Falta que Giovanni corrija el contenido: pasar el texto a bloques nativos, H1, título. Después volver a auditar.
+- Limitaciones: Sites con dominio propio no se detecta; ONP-015 quedó sin clasificar; el informe PDF todavía no marca lo no corregible.
 
 ## Pendientes
 - Conector de LinkedIn Ads: espera la aprobación de su Advertising API (guía en Conexiones).
