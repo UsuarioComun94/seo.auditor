@@ -25,6 +25,7 @@ class Renderer:
     def __init__(self, user_agent: str, timeout_ms: int = 20000, allow_private: bool = False):
         self.user_agent = user_agent
         self.timeout_ms = timeout_ms
+        self.settle_ms = 1500
         self.allow_private = allow_private      # solo para pruebas con servidores locales
         self._pw = self._browser = self._ctx = None
         self._host_cache: dict[str, bool] = {}
@@ -108,6 +109,14 @@ class Renderer:
         page = self._ctx.new_page()
         try:
             page.goto(url, wait_until="networkidle", timeout=self.timeout_ms)
+            # Algunas plataformas (Google Sites) insertan marcos y bloques después de que la red se calma: se espera un poco
+            # y se baja la página una vez para que carguen los bloques diferidos.
+            page.wait_for_timeout(self.settle_ms)
+            try:
+                page.mouse.wheel(0, 2000)
+                page.wait_for_timeout(400)
+            except Exception:  # noqa: BLE001
+                pass
             return page.content()
         except Exception:  # noqa: BLE001 - timeout o error de página: se degrada al HTML crudo
             return None
