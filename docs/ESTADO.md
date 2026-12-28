@@ -3,7 +3,7 @@
 Para retomar en un chat nuevo. Leé este archivo y `docs/ROADMAP_ACCIONES.md` antes de tocar nada.
 
 ## Versión publicada
-- Última: **app-v0.11.6** (compilación y pruebas verdes; 350 pruebas). Repositorio `UsuarioComun94/seo.auditor`.
+- Última: **app-v0.11.7** (compilación y pruebas verdes; 350 pruebas). Repositorio `UsuarioComun94/seo.auditor`.
 - Motor Python en `src/seo_auditor`, app local en `src/seo_auditor_app` (panel en `web/index.html`), reglas en `rules/rules.yaml`.
 
 ## Qué existe
@@ -15,12 +15,13 @@ Para retomar en un chat nuevo. Leé este archivo y `docs/ROADMAP_ACCIONES.md` an
 - `docs/GUIA_PRUEBAS.md`: qué debe probar Giovanni con sus cuentas reales.
 - `scripts/diagnostico_pagina.py`: mide el texto de una página renderizada y muestra sus iframes.
 
-## Problema abierto (prioridad)
-El sitio de Google Sites de Giovanni (`https://sites.google.com/view/juanponzio/home`, config local `clients/misitio.yaml`, modo `own`) sale con 20 palabras, sin H1 y sin la regla ONP-007.
-- Hecho: el navegador ve 15 palabras, 0 encabezados y 1 iframe con `title="Elemento insertado personalizado"` y `src` en `https://www.gstatic.com/atari/embeds/...`. El contenido que él ve está dentro de ese iframe.
-- Corrección hecha en 0.11.6: el parser marca ese iframe con `#sites-embed` cuando su etiqueta indica código incrustado, y la regla ONP-007 deja de tratarlo como video o mapa. Probado con HTML armado: funciona.
-- Con la versión corregida el resultado real **siguió igual**, sin ONP-007. No está confirmado que haya hecho `git pull`.
-- Siguiente paso: pedirle que corra `git pull` y el diagnóstico (`python scripts/diagnostico_pagina.py <url> 2>&1 | clip`). El diagnóstico ahora imprime tamaño y contenedores de cada iframe. Hipótesis: el iframe cuenta como oculto por un contenedor con `aria-hidden` o `style`, o el rastreador lee otra versión del HTML.
+## Problema abierto: sitio de Google Sites de Giovanni (probablemente resuelto, falta confirmar)
+Sitio `https://sites.google.com/view/juanponzio/home`, config local `clients/misitio.yaml`, modo `own`. Su texto está en un iframe de código incrustado (`gstatic.com/atari/embeds/.../intermediate-frame-minified.html`, visible, 1280x843), así que la página propia tiene solo 15-20 palabras y ningún encabezado.
+- Causa probable (inferencia): Sites inserta el iframe después de `networkidle`; el rastreador leía el HTML antes. Corregido en **0.11.7** (`Renderer.render` espera 1,5 s y baja la página una vez). Con una página local con iframe diferido, ahora lo ve.
+- Resultado real tras 0.11.7 (28/12): 1 medio y **9 bajos** (antes 8). El hallazgo de más podría ser ONP-007, pero **no se vio la lista**: confirmarlo con `Import-Csv` sobre `issues.csv` de la última carpeta de `salida\juanponzio`.
+- Si ONP-007 aparece: explicarle cómo pasar su contenido a bloques de texto y títulos del editor de Sites (usar el estilo de título para tener H1, escribir un título de página que diga qué hace) y volver a auditar para comparar.
+- Si no aparece: pedir el resultado de `python scripts/diagnostico_pagina.py <url> 2>&1 | clip` (con el entorno `(.venv)` activo) y revisar si el parser descarta el iframe (`_MEDIA_EMBED_RE` en `checks.py`, marca `#sites-embed` en `parser.py`).
+- Los demás hallazgos de ese sitio (HSTS, robots sin Sitemap, HTML de 1,4 MB, datos estructurados, meta description y Open Graph) son de la plataforma o probablemente no editables.
 
 ## Pendientes
 - Conector de LinkedIn Ads: espera la aprobación de su Advertising API (guía en Conexiones).
